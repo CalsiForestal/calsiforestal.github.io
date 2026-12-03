@@ -1,0 +1,26 @@
+{
+  "name": "CalsiForestal — Gestió Forestal",
+  "short_name": "CalsiForestal",
+  "description": "Gestió de parts diaris, maquinària i EPIs per a brigades forestals. Calsi Forestal Tech, S.L.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#14532d",
+  "lang": "ca",
+  "icons": [
+    {
+      "src": "./logo-redondo.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any"
+    },
+    {
+      "src": "./logo-redondo.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
