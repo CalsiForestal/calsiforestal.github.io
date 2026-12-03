@@ -1,0 +1,2858 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CalsiForestal Pro v2.0 — Gestió Forestal | Calsi Forestal Tech, S.L.</title>
+
+  <!-- PWA & Mobile Web App Metadata (Relative paths for GitHub Pages) -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#0f2942" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CalsiForestal" />
+
+  <!-- Favicon & Apple Touch Icon -->
+  <link id="app-favicon" rel="icon" type="image/jpeg" href="./logo-redondo.jpg" />
+  <link id="app-apple-icon" rel="apple-touch-icon" href="./logo-redondo.jpg" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet.js CSS & JS (GPS Map + KML/GPX) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- html5-qrcode (Live QR Scanner) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+  <!-- QRCode.js (Printable QR Labels) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <!-- jsPDF (Client A4 PDF Reports) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            calsi: {
+              navy: '#0f2942',
+              forest: '#14532d',
+              green: '#166534',
+              teal: '#0d9488',
+              emerald: '#10b981',
+              surface: '#f3f6f4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f3f6f4;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    #signature-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view { animation: fadeSlide 0.18s ease-out forwards; }
+
+    .welcome-bg {
+      background-color: #f3f6f4;
+      background-image:
+        radial-gradient(circle at 12% 12%, rgba(20, 83, 45, 0.09) 0%, transparent 45%),
+        radial-gradient(circle at 88% 88%, rgba(13, 148, 136, 0.1) 0%, transparent 45%),
+        repeating-radial-gradient(circle at 50% 0%, transparent 0, transparent 36px, rgba(15, 41, 66, 0.028) 37px, transparent 38px);
+    }
+
+    #welcome-screen { transition: opacity 0.25s ease, transform 0.25s ease; }
+    #welcome-screen.welcome-hidden { opacity: 0; transform: scale(0.98); pointer-events: none; }
+
+    .pwa-safe-bottom { padding-bottom: max(0.35rem, env(safe-area-inset-bottom)); }
+
+    /* Leaflet custom fixes */
+    #forest-map {
+      width: 100%;
+      height: 440px;
+      z-index: 10;
+    }
+    @media (min-width: 768px) {
+      #forest-map { height: 520px; }
+    }
+
+    /* Voice listening pulse */
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+    .voice-listening { animation: pulseRing 1.3s infinite; }
+
+    /* Print styling for QR Label */
+    @media print {
+      body * { visibility: hidden !important; }
+      #qr-print-area, #qr-print-area * { visibility: visible !important; }
+      #qr-print-area {
+        position: fixed !important;
+        inset: 0 !important;
+        margin: auto !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        background: #ffffff !important;
+      }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col bg-[#f3f6f4] text-slate-900">
+
+  <!-- ==================== OFFLINE BANNER ==================== -->
+  <div id="offline-banner" class="hidden fixed top-0 left-0 right-0 z-[70] bg-amber-500 text-slate-950 px-4 py-2 text-center text-xs font-extrabold shadow-md flex items-center justify-center gap-2">
+    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 1l22 22"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+    <span data-i18n="offline_banner">Sense connexió · Dades guardades a la cua local</span>
+  </div>
+
+  <!-- ==================== SHARED SVG DEFINITIONS (SPLIT PINUS PINEA FALLBACKS) ==================== -->
+  <svg aria-hidden="true" class="hidden" width="0" height="0">
+    <defs>
+      <linearGradient id="calsi-circuit-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#0284c7" />
+        <stop offset="50%" stop-color="#0d9488" />
+        <stop offset="100%" stop-color="#10b981" />
+      </linearGradient>
+
+      <symbol id="svg-pinus-pinea" viewBox="0 0 120 120">
+        <!-- Left Half: Natural Pinus Pinea -->
+        <path d="M58.5 104 L45 104 C49.5 96 51.5 84 51.5 67 C46.5 60 37 55 25 51 L27 47 C38.5 50 47 54 52 59 L52 46 C43.5 42 34.5 39 23 38 L24 34 C35.5 35 44.5 38 52 42 L53 31 C46.5 28 39.5 26 32 25 L33 22 C41.5 23 48 25 53.5 28 L54 18 L58.5 18 Z" fill="#14532d" />
+        <path d="M58.5 13 C45 13 32.5 16 23.5 21.5 C15.5 26 11 32 12 38 C13 43.5 19.5 46.5 28 46.5 C34.5 49.5 43.5 50.5 52 48.5 L52 38 C42 39 31.5 37 25.5 33 C32.5 29 44.5 27 58.5 27 Z" fill="#166534" />
+        <path d="M58.5 11.5 C43.5 11.5 30 14.5 21 20 C15 24 13.5 29 18.5 32.5 C25.5 35.5 40 34.5 58.5 33.5 Z" fill="#14532d" />
+        <path d="M48 41 C37 41 25.5 43.5 20.5 47.5 C17.5 49.5 19.5 53.5 26.5 54.5 C34.5 55.5 44.5 53.5 52 49.5 Z" fill="#1e7e46" />
+        <!-- Right Half: Digital Circuit Traces -->
+        <g stroke="url(#calsi-circuit-grad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M61.5 104 V20" />
+          <path d="M66.5 104 V76 L76 67 H93" />
+          <path d="M61.5 62 H74 L84 52 H99" />
+          <path d="M61.5 47 H80 L91 36 H103" />
+          <path d="M75 47 L83 39" />
+          <path d="M61.5 33 H75 L85 23 H95" />
+          <path d="M61.5 22 H72 L79 15" />
+          <path d="M66.5 96 L74 103" />
+        </g>
+        <g fill="#ffffff" stroke="url(#calsi-circuit-grad)" stroke-width="2.6">
+          <circle cx="61.5" cy="17" r="3.4" />
+          <circle cx="80.5" cy="14" r="3.2" />
+          <circle cx="97" cy="23" r="3.4" />
+          <circle cx="105" cy="36" r="3.5" />
+          <circle cx="84.5" cy="37.5" r="2.8" />
+          <circle cx="101" cy="52" r="3.4" />
+          <circle cx="95" cy="67" r="3.2" />
+          <circle cx="75.5" cy="103" r="2.8" />
+        </g>
+      </symbol>
+
+      <symbol id="svg-logo-round" viewBox="0 0 220 220">
+        <defs>
+          <path id="calsi-arc-top" d="M 32,110 A 78,78 0 1,1 188,110" />
+          <path id="calsi-arc-bot" d="M 24,112 A 86,86 0 0,0 196,112" />
+        </defs>
+        <circle cx="110" cy="110" r="104" fill="#ffffff" stroke="#0f2942" stroke-width="7.5" />
+        <circle cx="110" cy="110" r="95" fill="none" stroke="#e2e8f0" stroke-width="1.8" />
+        <text font-family="Inter, system-ui, sans-serif" font-size="24.5" font-weight="800" letter-spacing="0.4">
+          <textPath href="#calsi-arc-top" startOffset="50%" text-anchor="middle">
+            <tspan fill="#0f2942">Calsi</tspan><tspan fill="#14532d">Forestal</tspan>
+          </textPath>
+        </text>
+        <text font-family="Inter, system-ui, sans-serif" font-size="11.5" font-weight="800" letter-spacing="1.4" fill="#0f2942">
+          <textPath href="#calsi-arc-bot" startOffset="50%" text-anchor="middle">CALSI FORESTAL TECH, S.L.</textPath>
+        </text>
+        <circle cx="24" cy="110" r="4" fill="#0f2942" />
+        <circle cx="196" cy="110" r="4" fill="#0f2942" />
+        <use href="#svg-pinus-pinea" x="53" y="51" width="114" height="114" />
+      </symbol>
+
+      <symbol id="svg-logo-horizontal" viewBox="0 0 380 96">
+        <rect width="380" height="96" fill="#ffffff" />
+        <use href="#svg-pinus-pinea" x="4" y="4" width="88" height="88" />
+        <text x="102" y="52" font-family="Inter, system-ui, sans-serif" font-size="34" font-weight="800" letter-spacing="-0.8">
+          <tspan fill="#0f2942">Calsi</tspan><tspan fill="#14532d">Forestal</tspan>
+        </text>
+        <text x="104" y="74" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.8" fill="#0f2942">
+          CALSI FORESTAL TECH, S.L.
+        </text>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ==================== 1. WELCOME SCREEN (DUAL ENTRY + OPERATOR SELECT + PIN) ==================== -->
+  <div id="welcome-screen" class="fixed inset-0 z-50 welcome-bg flex flex-col justify-between overflow-y-auto px-4 py-5 sm:py-8">
+    <div class="w-full max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-[#10b981]"></span>
+        <span class="text-xs font-extrabold tracking-wider uppercase text-[#0f2942]">CalsiForestal Pro v2.0</span>
+      </div>
+      <div class="flex items-center bg-[#0f2942] p-1 rounded-full shadow-xs" role="group" aria-label="Language">
+        <button type="button" onclick="setLanguage('cat')" data-lang-btn="cat" class="px-3 py-1.5 rounded-full text-xs font-extrabold transition-all">CAT</button>
+        <button type="button" onclick="setLanguage('es')" data-lang-btn="es" class="px-3 py-1.5 rounded-full text-xs font-extrabold transition-all">ES</button>
+      </div>
+    </div>
+
+    <div class="w-full max-w-lg mx-auto my-auto py-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xl shadow-slate-900/5 p-6 sm:p-8 text-center space-y-5">
+        <!-- Brand Logos -->
+        <div class="flex flex-col items-center gap-3">
+          <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white p-1 border border-slate-200 shadow-sm flex items-center justify-center overflow-hidden" data-logo-slot="round" data-logo-class="w-full h-full object-contain rounded-full"></div>
+          <div class="h-11 sm:h-12 flex items-center justify-center bg-white" data-logo-slot="horizontal" data-logo-class="max-h-11 sm:max-h-12 w-auto object-contain"></div>
+        </div>
+
+        <div class="space-y-1.5">
+          <h1 class="text-xl sm:text-2xl font-extrabold text-[#0f2942] tracking-tight leading-snug" data-i18n="welcome_headline">
+            Gestió forestal professional en temps real.
+          </h1>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium leading-relaxed" data-i18n="welcome_subtitle">
+            Fitxatge GPS, parts per veu amb IA, mapa KML/GPX, QR de maquinària, estoc i informes PDF per a clients.
+          </p>
+        </div>
+
+        <!-- Operator Selector -->
+        <div class="text-left bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-2">
+          <label for="welcome-operator-select" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500" data-i18n="lbl_select_operator">Perfil d'Operari / Brigada</label>
+          <select id="welcome-operator-select" class="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-bold text-[#0f2942] focus:outline-none focus:ring-2 focus:ring-[#14532d]">
+            <option value="Marc Soler">Marc Soler (Cap de Brigada)</option>
+            <option value="Jordi Puig">Jordi Puig (Especialista Motoserra)</option>
+            <option value="Oriol Serra">Oriol Serra (Operari Silvícola)</option>
+            <option value="Laia Font">Laia Font (Tècnica Forestal)</option>
+          </select>
+        </div>
+
+        <!-- Entry CTAs -->
+        <div class="space-y-2.5">
+          <button type="button" onclick="enterAsOperator()" class="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-[#14532d] hover:bg-[#114224] active:scale-[0.99] text-white font-extrabold text-sm shadow-md shadow-[#14532d]/20 transition-all flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
+            <span data-i18n="welcome_btn_brigada">Entrar com a Brigada / Operari</span>
+          </button>
+
+          <button type="button" onclick="openPinModal()" class="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-white hover:bg-slate-50 active:scale-[0.99] text-[#0f2942] border-2 border-[#0f2942] font-extrabold text-sm transition-all flex items-center justify-center gap-2">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span data-i18n="welcome_btn_gerencia">Accés Gerència (PIN)</span>
+          </button>
+
+          <!-- PWA Install CTA -->
+          <button type="button" onclick="handleInstallClick()" data-install-btn class="w-full min-h-[44px] py-2.5 px-5 rounded-2xl bg-[#0f2942]/5 hover:bg-[#0f2942]/10 text-[#0f2942] border border-[#0f2942]/15 font-extrabold text-xs sm:text-sm transition-all flex items-center justify-center gap-2">
+            <svg class="w-4 h-4 text-[#14532d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-i18n="btn_install_app">Instal·lar App</span>
+          </button>
+          <div data-installed-badge class="hidden items-center justify-center gap-1.5 py-2 px-4 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-extrabold mx-auto w-fit">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8"><path d="M20 6 9 17l-5-5"/></svg>
+            <span data-i18n="badge_app_installed">App instal·lada</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="w-full max-w-lg mx-auto text-center flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
+      <span class="font-bold text-[#0f2942]">© 2026 Calsi Forestal Tech, S.L.</span>
+      <span class="text-slate-300">•</span>
+      <button type="button" onclick="openLegalModal()" class="font-bold text-[#14532d] hover:underline" data-i18n="legal_link">Avís Legal</button>
+    </div>
+  </div>
+
+  <!-- ==================== MOBILE TOP HEADER ==================== -->
+  <header class="md:hidden sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
+    <div class="px-3 h-16 flex items-center justify-between gap-2">
+      <button type="button" onclick="showWelcomeScreen()" class="flex items-center gap-2 min-w-0 text-left">
+        <div class="w-[38px] h-[38px] shrink-0 rounded-full overflow-hidden bg-white flex items-center justify-center" data-logo-slot="round" data-logo-class="w-[38px] h-[38px] object-contain rounded-full"></div>
+        <div class="min-w-0">
+          <div class="text-[16px] font-extrabold tracking-tight leading-none truncate">
+            <span class="text-[#0f2942]">Calsi</span><span class="text-[#14532d]">Forestal</span>
+          </div>
+          <p id="mobile-user-badge" class="text-[10px] font-bold text-slate-500 truncate mt-0.5">Marc Soler</p>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <!-- Cloud Sync Status Pill -->
+        <button type="button" onclick="triggerCloudSync()" data-sync-pill class="px-2.5 py-1.5 rounded-full text-[11px] font-extrabold flex items-center gap-1 border transition-colors">
+          <span class="w-2 h-2 rounded-full bg-emerald-500" data-sync-dot></span>
+          <span data-sync-label>Sync</span>
+        </button>
+
+        <!-- Language Toggle -->
+        <div class="flex items-center bg-[#0f2942] p-0.5 rounded-full shrink-0">
+          <button type="button" onclick="setLanguage('cat')" data-lang-btn="cat" class="px-2 py-1 rounded-full text-[11px] font-extrabold transition-all">CAT</button>
+          <button type="button" onclick="setLanguage('es')" data-lang-btn="es" class="px-2 py-1 rounded-full text-[11px] font-extrabold transition-all">ES</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== DESKTOP FIXED SIDEBAR (>= 768px) ==================== -->
+  <aside class="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:w-[264px] bg-white border-r border-slate-200 z-40 justify-between overflow-y-auto">
+    <div>
+      <button type="button" onclick="showWelcomeScreen()" class="w-full p-4 bg-white border-b border-slate-200 hover:bg-slate-50/70 transition-colors">
+        <div class="w-full h-14 flex items-center justify-center bg-white" data-logo-slot="horizontal" data-logo-class="max-h-14 w-auto object-contain"></div>
+      </button>
+
+      <!-- Active User & Sync Status -->
+      <div class="px-4 pt-3 pb-2 space-y-2 border-b border-slate-100">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-400" data-i18n="lbl_active_user">Usuari actiu</p>
+            <p id="desktop-user-badge" class="text-xs font-extrabold text-[#0f2942] truncate">Marc Soler</p>
+          </div>
+          <div class="flex items-center bg-[#0f2942] p-0.5 rounded-full shrink-0">
+            <button type="button" onclick="setLanguage('cat')" data-lang-btn="cat" class="px-2 py-1 rounded-full text-[11px] font-extrabold transition-all">CAT</button>
+            <button type="button" onclick="setLanguage('es')" data-lang-btn="es" class="px-2 py-1 rounded-full text-[11px] font-extrabold transition-all">ES</button>
+          </div>
+        </div>
+
+        <button type="button" onclick="triggerCloudSync()" data-sync-pill class="w-full px-3 py-2 rounded-xl text-xs font-extrabold flex items-center justify-between border transition-colors">
+          <span class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500" data-sync-dot></span>
+            <span data-sync-label>Sincronitzat</span>
+          </span>
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+        </button>
+      </div>
+
+      <!-- Navigation -->
+      <nav class="px-3 py-3 space-y-1" aria-label="Main Navigation">
+        <button type="button" onclick="switchTab('partes')" data-nav-desktop="partes" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M9 12h6M9 16h6"/></svg>
+          <span data-i18n="nav_partes">Parts i Fitxatge</span>
+        </button>
+
+        <button type="button" onclick="switchTab('mapa')" data-nav-desktop="mapa" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+          <span data-i18n="nav_mapa">Mapa GPS i KML</span>
+        </button>
+
+        <button type="button" onclick="switchTab('maquinaria')" data-nav-desktop="maquinaria" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          <span data-i18n="nav_maquinaria">Maquinària i QR</span>
+        </button>
+
+        <button type="button" onclick="switchTab('epis')" data-nav-desktop="epis" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span data-i18n="nav_epis">Magatzem i EPIs</span>
+        </button>
+
+        <button type="button" onclick="requestManagementTab()" data-nav-desktop="gerencia" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+          <span data-i18n="nav_gerencia">Gerència i PDF</span>
+        </button>
+
+        <div class="pt-2 space-y-1.5">
+          <button type="button" onclick="showWelcomeScreen()" class="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl font-bold text-xs text-slate-500 hover:bg-slate-100 hover:text-[#0f2942] border border-dashed border-slate-200 transition-all text-left">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+            <span data-i18n="btn_switch_role">Canviar usuari / Inici</span>
+          </button>
+
+          <button type="button" onclick="handleInstallClick()" data-install-btn class="w-full flex items-center gap-2.5 px-3.5 py-2 rounded-xl font-extrabold text-xs bg-[#0f2942]/5 hover:bg-[#0f2942]/10 text-[#0f2942] border border-[#0f2942]/15 transition-all text-left">
+            <svg class="w-4 h-4 shrink-0 text-[#14532d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-i18n="btn_install_app">Instal·lar App</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <div class="p-4 border-t border-slate-200 bg-slate-50/70 space-y-1.5">
+      <p class="text-[11px] font-bold text-[#0f2942]">© 2026 Calsi Forestal Tech, S.L.</p>
+      <button type="button" onclick="openLegalModal()" class="text-xs font-bold text-[#14532d] hover:underline flex items-center gap-1">
+        <span data-i18n="legal_link">Avís Legal</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 md:ml-[264px] w-full max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 pb-28 md:pb-12">
+
+    <!-- ==================== VIEW 1: PARTS DIARIS + FITXATGE GPS + VEU IA ==================== -->
+    <section id="view-partes" class="animate-view space-y-5">
+
+      <!-- Legal Time Tracking Bar (Control Horari / Fitxatge amb GPS) -->
+      <div class="bg-[#0f2942] text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300" data-i18n="shift_title">Control Horari Legal (GPS)</span>
+            <div class="flex items-center gap-2.5 mt-0.5">
+              <span id="shift-timer" class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums">00:00:00</span>
+              <span id="shift-status-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white/15 text-white">Fora de jornada</span>
+            </div>
+          </div>
+          <div class="text-right text-xs text-slate-300 font-semibold">
+            <p id="shift-operator-name">Marc Soler</p>
+            <p id="shift-gps-label" class="text-[11px] text-emerald-300">GPS: --</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2">
+          <button id="btn-clock-in" type="button" onclick="handleClockIn()" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#10b981] hover:bg-[#059669] text-slate-950 font-extrabold text-xs sm:text-sm transition-colors">
+            <span data-i18n="btn_clock_in">Iniciar jornada</span>
+          </button>
+          <button id="btn-clock-pause" type="button" onclick="handleClockPause()" disabled class="min-h-[44px] py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-40 text-slate-950 font-extrabold text-xs sm:text-sm transition-colors">
+            <span data-i18n="btn_clock_pause">Pausa</span>
+          </button>
+          <button id="btn-clock-out" type="button" onclick="handleClockOut()" disabled class="min-h-[44px] py-2.5 px-3 rounded-xl bg-red-500 hover:bg-red-600 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm transition-colors">
+            <span data-i18n="btn_clock_out">Finalitzar</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Daily Report Header + AI Voice Dictation -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-[#0f2942]" data-i18n="partes_title">Parts Diaris</h1>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium" data-i18n="partes_sub">Registre ràpid amb dictat per veu IA, GPS i fotos</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-voice-dictate" type="button" onclick="startVoiceDictation()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-extrabold text-xs sm:text-sm flex items-center gap-1.5 shadow-sm transition-all">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+            <span data-i18n="btn_voice_ai">Dictat per veu (IA)</span>
+          </button>
+          <button type="button" onclick="runDemoVoiceExample()" class="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-[#0f2942] border border-slate-300 font-bold text-xs transition-colors" data-i18n="btn_voice_demo">
+            Provar exemple
+          </button>
+        </div>
+      </div>
+
+      <!-- Voice Transcript Feedback Box -->
+      <div id="voice-feedback-box" class="hidden bg-teal-50 border border-teal-200 rounded-2xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-xs font-extrabold text-teal-900" data-i18n="voice_heard">Transcripció IA:</span>
+          <button type="button" onclick="document.getElementById('voice-feedback-box').classList.add('hidden')" class="text-xs font-bold text-teal-700">✕</button>
+        </div>
+        <p id="voice-transcript-text" class="text-xs sm:text-sm font-semibold text-teal-950 italic"></p>
+        <div id="voice-breakdown-alert" class="hidden pt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-teal-200">
+          <span class="text-xs font-extrabold text-red-700" id="voice-breakdown-msg"></span>
+          <button type="button" id="voice-breakdown-action" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-extrabold text-xs" data-i18n="btn_open_brk_ticket">Obrir tiquet d'avaria</button>
+        </div>
+      </div>
+
+      <!-- Daily Report Form -->
+      <form id="form-parte" onsubmit="handleSaveParte(event)" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="parte-project" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_finca">Obra / Projecte</label>
+            <select id="parte-project" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#14532d]"></select>
+          </div>
+          <div>
+            <label for="parte-tarea" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_tarea">Tipus de tasca</label>
+            <select id="parte-tarea" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#14532d]"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="parte-horas" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_horas">Hores</label>
+            <input id="parte-horas" type="number" step="0.5" min="0.5" max="24" value="8" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#14532d]" />
+          </div>
+          <div>
+            <label for="parte-consumable" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_consumable">Consumible usat</label>
+            <select id="parte-consumable" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2.5 text-sm font-semibold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#14532d]"></select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_gps">Coordenades GPS</label>
+            <button type="button" onclick="captureReportGPS()" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold text-[#0f2942] flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4 text-[#14532d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+              <span id="parte-gps-text" data-i18n="btn_get_gps">Capturar GPS</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="parte-notas" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_notas">Notes / Observacions</label>
+          <textarea id="parte-notas" rows="2" class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#14532d]"></textarea>
+        </div>
+
+        <!-- Photo Upload -->
+        <div class="flex flex-wrap items-center gap-3">
+          <label for="parte-foto" class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0f2942] font-bold text-sm cursor-pointer border border-slate-300">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            <span data-i18n="btn_add_photo">Foto abans/després</span>
+          </label>
+          <input id="parte-foto" type="file" accept="image/*" class="hidden" onchange="handlePhotoUpload(event)" />
+          <div id="parte-foto-preview-wrap" class="hidden flex items-center gap-2">
+            <img id="parte-foto-preview" src="" alt="Preview" class="w-12 h-12 rounded-xl object-cover border border-slate-300" />
+            <button type="button" onclick="clearPhotoPreview()" class="text-xs font-bold text-red-600 hover:underline" data-i18n="btn_remove">Treure</button>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-[#14532d] hover:bg-[#114224] active:scale-[0.99] text-white font-extrabold text-sm shadow-sm transition-all flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6 9 17l-5-5"/></svg>
+          <span data-i18n="btn_save_parte">Desar Part Diari</span>
+        </button>
+      </form>
+
+      <!-- Recent Reports & Shift Logs -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 space-y-3">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-500" data-i18n="partes_history">Historial de Parts</h2>
+          <div id="partes-list" class="space-y-3"></div>
+        </div>
+        <div class="space-y-3">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-500" data-i18n="shifts_history">Registre de Fitxatges</h2>
+          <div id="shifts-list" class="space-y-2.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: MAPA GPS + KML/GPX (LEAFLET.JS) ==================== -->
+    <section id="view-mapa" class="hidden animate-view space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-[#0f2942]" data-i18n="map_title">Mapa GPS i Parcel·les</h1>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium" data-i18n="map_sub">Parts (verd), avaries (vermell), fitxatges (blau) i capes KML/GPX</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="kml-gpx-upload" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0f2942] hover:bg-[#0a1d30] text-white font-extrabold text-xs cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span data-i18n="btn_upload_kml">Carregar KML / GPX</span>
+          </label>
+          <input id="kml-gpx-upload" type="file" accept=".kml,.gpx,.xml" class="hidden" onchange="handleKmlGpxUpload(event)" />
+
+          <button type="button" onclick="loadDemoParcel()" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-[#14532d] hover:bg-[#114224] text-white font-extrabold text-xs" data-i18n="btn_demo_parcel">
+            Parcel·la Demo (Castellterçol)
+          </button>
+        </div>
+      </div>
+
+      <!-- Map Container -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden p-2 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-2 pt-1">
+          <div class="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600"></span><span data-i18n="legend_partes">Parts</span></span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-600"></span><span data-i18n="legend_brk">Avaries</span></span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-blue-600"></span><span data-i18n="legend_shifts">Fitxatges</span></span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-sm bg-amber-400 border border-amber-700"></span><span data-i18n="legend_parcel">Parcel·la KML/GPX</span></span>
+          </div>
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            <button type="button" onclick="setMapLayer('osm')" id="map-btn-osm" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white text-[#0f2942] shadow-2xs" data-i18n="layer_topo">Mapa / Topo</button>
+            <button type="button" onclick="setMapLayer('sat')" id="map-btn-sat" class="px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-600" data-i18n="layer_sat">Satèl·lit</button>
+          </div>
+        </div>
+        <div id="forest-map" class="rounded-xl border border-slate-200"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: MAQUINÀRIA, ESCÀNER QR I MANTENIMENT ==================== -->
+    <section id="view-maquinaria" class="hidden animate-view space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-[#0f2942]" data-i18n="maq_title">Maquinària i Flota QR</h1>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium" data-i18n="maq_sub">Control d'hores, revisions preventives, escàner QR i avaries</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="openQrScannerModal()" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-[#0f2942] hover:bg-[#0a1d30] text-white font-extrabold text-xs sm:text-sm flex items-center gap-2 shadow-sm">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM20 14v3h-3M14 20h6"/></svg>
+            <span data-i18n="btn_scan_qr">Escanejar QR</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Active Breakdowns Banner -->
+      <div id="maq-breakdowns-section" class="hidden space-y-2.5">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-red-700" data-i18n="maq_active_breakdowns">Avaries Actives</h2>
+        <div id="maq-breakdowns-list" class="space-y-2.5"></div>
+      </div>
+
+      <!-- Fleet Grid -->
+      <div id="maq-fleet-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- ==================== VIEW 4: MAGATZEM (ESTOC) I ENTREGUES D'EPIS ==================== -->
+    <section id="view-epis" class="hidden animate-view space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h1 class="text-xl sm:text-2xl font-extrabold text-[#0f2942]" data-i18n="epis_title">Magatzem i EPIs</h1>
+          <p class="text-xs sm:text-sm text-slate-600 font-medium" data-i18n="epis_sub">Estoc en temps real i lliuraments amb signatura digital</p>
+        </div>
+        <div class="flex bg-white border border-slate-200 p-1 rounded-xl">
+          <button type="button" onclick="switchEpiSubtab('delivery')" id="subtab-delivery" class="px-3.5 py-2 rounded-lg text-xs font-extrabold bg-[#14532d] text-white" data-i18n="sub_epi_delivery">Entrega d'EPIs</button>
+          <button type="button" onclick="switchEpiSubtab('stock')" id="subtab-stock" class="px-3.5 py-2 rounded-lg text-xs font-extrabold text-slate-600" data-i18n="sub_epi_stock">Estoc i Consumibles</button>
+        </div>
+      </div>
+
+      <!-- Sub-tab A: EPI Delivery with Signature -->
+      <div id="epi-panel-delivery" class="space-y-5">
+        <form id="form-epi" onsubmit="handleSaveEpi(event)" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="epi-operario" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_operario">Operari</label>
+              <input id="epi-operario" type="text" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900" />
+            </div>
+            <div>
+              <label for="epi-item" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_epi_item">Equip (descompta estoc)</label>
+              <select id="epi-item" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label for="epi-talla" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_talla">Talla</label>
+              <select id="epi-talla" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900 bg-white"></select>
+            </div>
+            <div>
+              <label for="epi-cantidad" class="block text-xs font-extrabold uppercase tracking-wider text-slate-600 mb-1.5" data-i18n="lbl_cantidad">Quantitat</label>
+              <input id="epi-cantidad" type="number" min="1" max="20" value="1" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold text-slate-900" />
+            </div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-600" data-i18n="lbl_firma">Signatura de l'Operari</label>
+              <button type="button" onclick="clearSignaturePad()" class="text-xs font-bold text-[#0d9488] hover:underline" data-i18n="btn_clear_sig">Netejar signatura</button>
+            </div>
+            <div class="rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 overflow-hidden">
+              <canvas id="signature-canvas" class="w-full h-40 block bg-white"></canvas>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full min-h-[48px] py-3.5 px-4 rounded-xl bg-[#0f2942] hover:bg-[#0a1d30] text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2">
+            <span data-i18n="btn_save_epi">Registrar Lliurament Signat</span>
+          </button>
+        </form>
+
+        <div class="space-y-3">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-500" data-i18n="epis_history">Lliuraments Registrats</h2>
+          <div id="epis-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- Sub-tab B: Warehouse Stock & Consumables -->
+      <div id="epi-panel-stock" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                  <th class="p-3.5" data-i18n="col_item">Article</th>
+                  <th class="p-3.5 text-center" data-i18n="col_stock">Estoc</th>
+                  <th class="p-3.5 text-center" data-i18n="col_min">Mínim</th>
+                  <th class="p-3.5 text-right" data-i18n="col_adjust">Ajustar</th>
+                </tr>
+              </thead>
+              <tbody id="stock-table-body" class="divide-y divide-slate-100 text-sm"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 5: GERÈNCIA, RENDIBILITAT, PDF & CLOUD SYNC ==================== -->
+    <section id="view-gerencia" class="hidden animate-view space-y-5">
+      <!-- Brand Header -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-14 h-14 shrink-0 rounded-full overflow-hidden bg-white border border-slate-100 flex items-center justify-center" data-logo-slot="round" data-logo-class="w-14 h-14 object-contain rounded-full"></div>
+          <div>
+            <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#0d9488]/15 text-[#0d9488]" data-i18n="ger_badge">Panell de Gerència</span>
+            <h1 class="text-lg sm:text-xl font-extrabold text-[#0f2942] leading-tight">CalsiForestal Pro</h1>
+            <p class="text-xs font-bold text-slate-500">Calsi Forestal Tech, S.L.</p>
+          </div>
+        </div>
+        <button type="button" onclick="openSettingsModal()" class="min-h-[44px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0f2942] border border-slate-300 font-extrabold text-xs sm:text-sm flex items-center gap-2">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span data-i18n="btn_cloud_settings">Núvol (Sheets) i PIN</span>
+        </button>
+      </div>
+
+      <!-- 5 Executive KPIs -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500" data-i18n="kpi_hours">Hores Totals</p>
+          <p id="kpi-hours" class="text-2xl font-black text-[#0f2942] mt-1">0 h</p>
+        </div>
+        <div id="kpi-brk-card" class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500" data-i18n="kpi_breakdowns">Avaries Actives</p>
+          <p id="kpi-breakdowns" class="text-2xl font-black text-red-700 mt-1">0</p>
+        </div>
+        <div id="kpi-stock-card" class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500" data-i18n="kpi_low_stock">Estoc Baix</p>
+          <p id="kpi-low-stock" class="text-2xl font-black text-amber-600 mt-1">0</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500" data-i18n="kpi_sync">Cua Núvol</p>
+          <p id="kpi-pending-sync" class="text-2xl font-black text-[#0d9488] mt-1">0</p>
+        </div>
+        <div class="col-span-2 sm:col-span-1 bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs">
+          <p class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500" data-i18n="kpi_margin">Marge Global</p>
+          <p id="kpi-margin" class="text-2xl font-black text-[#14532d] mt-1">0%</p>
+        </div>
+      </div>
+
+      <!-- Project Profitability & Client PDF Reports -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-[#0f2942]" data-i18n="prof_title">Rendibilitat per Obra i Informes PDF</h2>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="prof_sub">Control de pressupost, costos i generació d'informes A4 per al client</p>
+          </div>
+          <button type="button" onclick="openAddProjectModal()" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#14532d] hover:bg-[#114224] text-white font-extrabold text-xs" data-i18n="btn_new_project">+ Nova Obra</button>
+        </div>
+        <div id="projects-profit-list" class="space-y-3.5"></div>
+      </div>
+
+      <!-- Full CSV Exports -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-3">
+        <h2 class="text-sm font-extrabold uppercase tracking-wider text-[#0f2942]" data-i18n="ger_exports_title">Exportació a Excel / CSV (UTF-8)</h2>
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <button type="button" onclick="exportCSV('partes')" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#14532d] text-white font-bold text-xs" data-i18n="btn_exp_partes">CSV Parts</button>
+          <button type="button" onclick="exportCSV('fitxatges')" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#0f2942] text-white font-bold text-xs" data-i18n="btn_exp_shifts">CSV Fitxatges</button>
+          <button type="button" onclick="exportCSV('maquinaria')" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-slate-800 text-white font-bold text-xs" data-i18n="btn_exp_maq">CSV Maquinària</button>
+          <button type="button" onclick="exportCSV('epis')" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#0d9488] text-white font-bold text-xs" data-i18n="btn_exp_epis">CSV EPIs/Estoc</button>
+          <button type="button" onclick="exportCSV('rendibilitat')" class="col-span-2 sm:col-span-1 min-h-[44px] py-2.5 px-3 rounded-xl bg-emerald-700 text-white font-bold text-xs" data-i18n="btn_exp_prof">CSV Obres</button>
+        </div>
+      </div>
+
+      <!-- Reset Demo -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-[#0f2942]" data-i18n="ger_reset_title">Restablir Dades Demo</h3>
+          <p class="text-xs text-slate-500 font-medium" data-i18n="ger_reset_sub">Torna a carregar les dades d'exemple netes.</p>
+        </div>
+        <button type="button" onclick="confirmResetDemo()" class="min-h-[44px] px-4 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-bold text-xs" data-i18n="btn_reset_demo">Restablir Demo</button>
+      </div>
+    </section>
+
+    <!-- Mobile Footer -->
+    <footer class="md:hidden mt-8 pt-4 border-t border-slate-200 text-center space-y-1">
+      <p class="text-xs font-bold text-[#0f2942]">© 2026 Calsi Forestal Tech, S.L. — CalsiForestal</p>
+      <button type="button" onclick="openLegalModal()" class="text-xs font-bold text-[#14532d] underline" data-i18n="legal_link">Avís Legal</button>
+    </footer>
+  </main>
+
+  <!-- ==================== MOBILE FIXED BOTTOM NAVIGATION (5 TABS) ==================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] px-1 pt-1 pwa-safe-bottom">
+    <div class="grid grid-cols-5 gap-0.5">
+      <button type="button" onclick="switchTab('partes')" data-nav-mobile="partes" class="min-h-[50px] flex flex-col items-center justify-center py-1.5 rounded-xl">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+        <span class="text-[10px] font-extrabold" data-i18n="nav_short_partes">Parts</span>
+      </button>
+      <button type="button" onclick="switchTab('mapa')" data-nav-mobile="mapa" class="min-h-[50px] flex flex-col items-center justify-center py-1.5 rounded-xl">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/></svg>
+        <span class="text-[10px] font-extrabold" data-i18n="nav_short_mapa">Mapa</span>
+      </button>
+      <button type="button" onclick="switchTab('maquinaria')" data-nav-mobile="maquinaria" class="min-h-[50px] flex flex-col items-center justify-center py-1.5 rounded-xl">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+        <span class="text-[10px] font-extrabold" data-i18n="nav_short_maq">Flota</span>
+      </button>
+      <button type="button" onclick="switchTab('epis')" data-nav-mobile="epis" class="min-h-[50px] flex flex-col items-center justify-center py-1.5 rounded-xl">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        <span class="text-[10px] font-extrabold" data-i18n="nav_short_epis">EPIs</span>
+      </button>
+      <button type="button" onclick="requestManagementTab()" data-nav-mobile="gerencia" class="min-h-[50px] flex flex-col items-center justify-center py-1.5 rounded-xl">
+        <svg class="w-5 h-5 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="text-[10px] font-extrabold" data-i18n="nav_short_ger">Gerència</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- 1. Management PIN Pad Modal -->
+  <div id="modal-pin" class="hidden fixed inset-0 z-[60] bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs border border-slate-200 shadow-2xl p-6 text-center space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-[#0f2942]" data-i18n="pin_title">PIN de Gerència</h3>
+        <button type="button" onclick="closeModal('modal-pin')" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-slate-600">✕</button>
+      </div>
+      <div id="pin-dots" class="flex justify-center gap-3 py-2">
+        <span class="w-4 h-4 rounded-full border-2 border-[#0f2942]"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-[#0f2942]"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-[#0f2942]"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-[#0f2942]"></span>
+      </div>
+      <p id="pin-error" class="hidden text-xs font-extrabold text-red-600" data-i18n="pin_wrong">PIN incorrecte</p>
+      <div class="grid grid-cols-3 gap-2.5">
+        <button type="button" onclick="pressPinDigit('1')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">1</button>
+        <button type="button" onclick="pressPinDigit('2')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">2</button>
+        <button type="button" onclick="pressPinDigit('3')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">3</button>
+        <button type="button" onclick="pressPinDigit('4')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">4</button>
+        <button type="button" onclick="pressPinDigit('5')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">5</button>
+        <button type="button" onclick="pressPinDigit('6')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">6</button>
+        <button type="button" onclick="pressPinDigit('7')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">7</button>
+        <button type="button" onclick="pressPinDigit('8')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">8</button>
+        <button type="button" onclick="pressPinDigit('9')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">9</button>
+        <button type="button" onclick="clearPinInput()" class="min-h-[48px] rounded-xl bg-slate-100 text-xs font-extrabold text-slate-500">C</button>
+        <button type="button" onclick="pressPinDigit('0')" class="min-h-[48px] rounded-xl bg-slate-100 hover:bg-slate-200 text-lg font-extrabold text-[#0f2942]">0</button>
+        <button type="button" onclick="backspacePin()" class="min-h-[48px] rounded-xl bg-slate-100 text-sm font-extrabold text-slate-600">⌫</button>
+      </div>
+      <p class="text-[11px] font-semibold text-slate-400" data-i18n="pin_hint">Demo PIN per defecte: 1234</p>
+    </div>
+  </div>
+
+  <!-- 2. Cloud Sync (Google Sheets) & PIN Settings Modal -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="bg-[#0f2942] text-white p-4 flex items-center justify-between">
+        <h3 class="text-base font-extrabold" data-i18n="settings_title">Configuració Núvol (Google Sheets) i PIN</h3>
+        <button type="button" onclick="closeModal('modal-settings')" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-4 max-h-[75vh] overflow-y-auto text-sm">
+        <div>
+          <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_webhook">URL del Webhook (Google Apps Script)</label>
+          <input id="settings-webhook" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-xs font-mono" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_new_pin">PIN Gerència (4 dígits)</label>
+            <input id="settings-pin" type="text" maxlength="4" pattern="[0-9]{4}" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-extrabold tracking-widest" />
+          </div>
+          <div class="flex items-end">
+            <button type="button" onclick="testWebhookConnection()" class="w-full min-h-[44px] px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold text-[#0f2942]" data-i18n="btn_test_conn">Provar connexió</button>
+          </div>
+        </div>
+
+        <div class="bg-slate-50 rounded-xl border border-slate-200 p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#0f2942]" data-i18n="lbl_apps_script">Codi Google Apps Script (Backend gratuït)</span>
+            <button type="button" onclick="copyAppsScriptCode()" class="px-2.5 py-1 rounded-lg bg-[#14532d] text-white text-[11px] font-extrabold" data-i18n="btn_copy_code">Copiar codi</button>
+          </div>
+          <textarea id="apps-script-code" readonly rows="5" class="w-full rounded-lg border border-slate-300 bg-white p-2 text-[11px] font-mono text-slate-700"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-settings')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs" data-i18n="btn_cancel">Cancel·lar</button>
+          <button type="button" onclick="saveSettings()" class="px-5 py-2.5 rounded-xl bg-[#14532d] text-white font-extrabold text-xs" data-i18n="btn_save">Desar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. QR Scanner Modal (html5-qrcode + Demo Simulator) -->
+  <div id="modal-qr-scanner" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="bg-[#0f2942] text-white p-4 flex items-center justify-between">
+        <h3 class="text-base font-extrabold" data-i18n="qr_scan_title">Escàner QR de Maquinària</h3>
+        <button type="button" onclick="closeQrScannerModal()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-4">
+        <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[220px]"></div>
+        <div class="border-t border-slate-200 pt-3 space-y-2">
+          <p class="text-xs font-extrabold text-slate-500 uppercase" data-i18n="qr_sim_title">O simula una lectura QR (Demo):</p>
+          <div id="qr-sim-buttons" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Printable QR Label Modal (QRCode.js) -->
+  <div id="modal-qr-label" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm border border-slate-200 shadow-2xl p-5 space-y-4">
+      <div id="qr-print-area" class="bg-white border-2 border-[#0f2942] rounded-2xl p-5 text-center space-y-3">
+        <div class="h-9 flex items-center justify-center" data-logo-slot="horizontal" data-logo-class="max-h-9 w-auto object-contain"></div>
+        <div id="qr-label-canvas" class="flex justify-center py-1"></div>
+        <div>
+          <p id="qr-label-code" class="text-lg font-black text-[#0f2942] tracking-wider"></p>
+          <p id="qr-label-name" class="text-xs font-bold text-[#14532d]"></p>
+        </div>
+        <p class="text-[10px] font-bold text-slate-400">Calsi Forestal Tech, S.L.</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modal-qr-label')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs" data-i18n="btn_close">Tancar</button>
+        <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-[#14532d] text-white font-extrabold text-xs" data-i18n="btn_print_qr">Imprimir Etiqueta</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5. Assign / Return Machine Modal -->
+  <div id="modal-assign" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-xl p-5 space-y-4">
+      <h3 class="text-lg font-extrabold text-[#0f2942]" data-i18n="modal_assign_title">Assignar Maquinària</h3>
+      <p id="assign-machine-name" class="text-sm font-bold text-[#14532d]"></p>
+      <form onsubmit="submitAssignMachine(event)" class="space-y-4">
+        <input id="assign-machine-id" type="hidden" />
+        <div>
+          <label for="assign-worker" class="block text-xs font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_operario">Operari</label>
+          <input id="assign-worker" type="text" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-assign')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm" data-i18n="btn_cancel">Cancel·lar</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#14532d] text-white font-bold text-sm" data-i18n="btn_confirm">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 6. Return Machine + Add Hours Modal -->
+  <div id="modal-return" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-xl p-5 space-y-4">
+      <h3 class="text-lg font-extrabold text-[#0f2942]" data-i18n="modal_return_title">Tornar Maquinària al Magatzem</h3>
+      <p id="return-machine-name" class="text-sm font-bold text-[#14532d]"></p>
+      <form onsubmit="submitReturnMachine(event)" class="space-y-4">
+        <input id="return-machine-id" type="hidden" />
+        <div>
+          <label for="return-hours" class="block text-xs font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_add_hours">Hores d'ús realitzades avui</label>
+          <input id="return-hours" type="number" step="0.5" min="0" max="24" value="4" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-return')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm" data-i18n="btn_cancel">Cancel·lar</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#14532d] text-white font-bold text-sm" data-i18n="btn_confirm">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 7. Report Breakdown Modal -->
+  <div id="modal-breakdown" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-xl p-5 space-y-4">
+      <h3 class="text-lg font-extrabold text-red-700" data-i18n="modal_brk_title">Reportar Avaria</h3>
+      <p id="brk-machine-name" class="text-sm font-bold text-[#0f2942]"></p>
+      <form onsubmit="submitBreakdown(event)" class="space-y-4">
+        <input id="brk-machine-id" type="hidden" />
+        <div>
+          <label for="brk-severity" class="block text-xs font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_severity">Gravetat</label>
+          <select id="brk-severity" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-bold bg-white"></select>
+        </div>
+        <div>
+          <label for="brk-desc" class="block text-xs font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_brk_desc">Descripció</label>
+          <textarea id="brk-desc" rows="3" required class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-medium"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-breakdown')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm" data-i18n="btn_cancel">Cancel·lar</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm" data-i18n="btn_report_brk">Registrar Avaria</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 8. Add New Project Modal -->
+  <div id="modal-project" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-xl p-5 space-y-4">
+      <h3 class="text-lg font-extrabold text-[#0f2942]" data-i18n="modal_proj_title">Nova Obra / Projecte</h3>
+      <form onsubmit="submitNewProject(event)" class="space-y-3">
+        <div>
+          <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_proj_name">Nom de l'obra</label>
+          <input id="proj-name" type="text" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
+        </div>
+        <div>
+          <label class="block text-xs font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_proj_client">Client / Ajuntament</label>
+          <input id="proj-client" type="text" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_budget">Pressupost €</label>
+            <input id="proj-budget" type="number" min="100" value="3500" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-2.5 py-2 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_labor_rate">Mà d'obra €/h</label>
+            <input id="proj-labor" type="number" min="10" value="28" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-2.5 py-2 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-600 mb-1" data-i18n="lbl_maq_rate">Màquina €/h</label>
+            <input id="proj-maq" type="number" min="0" value="14" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-2.5 py-2 text-sm font-bold" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-project')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm" data-i18n="btn_cancel">Cancel·lar</button>
+          <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#14532d] text-white font-bold text-sm" data-i18n="btn_save">Desar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 9. Lightbox, Confirm, Legal & PWA Install Modals -->
+  <div id="modal-lightbox" onclick="closeModal('modal-lightbox')" class="hidden fixed inset-0 z-50 bg-slate-900/85 flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-lg w-full p-3 space-y-2 shadow-2xl">
+      <div class="flex items-center justify-between px-1">
+        <p id="lightbox-caption" class="text-xs font-extrabold text-[#0f2942] truncate"></p>
+        <button type="button" onclick="closeModal('modal-lightbox')" class="p-1.5 rounded-lg bg-slate-100 font-bold text-xs">✕</button>
+      </div>
+      <div class="bg-slate-50 rounded-xl overflow-hidden border border-slate-200 flex items-center justify-center max-h-[70vh]">
+        <img id="lightbox-img" src="" alt="Preview" class="max-w-full max-h-[68vh] object-contain" />
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm border border-slate-200 shadow-xl p-5 space-y-4">
+      <h3 id="confirm-title" class="text-base font-extrabold text-[#0f2942]"></h3>
+      <p id="confirm-msg" class="text-sm text-slate-600 font-medium"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modal-confirm')" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm" data-i18n="btn_cancel">Cancel·lar</button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2.5 rounded-xl bg-red-600 text-white font-bold text-sm" data-i18n="btn_confirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-legal" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="bg-white border-b border-slate-200 p-4 flex items-center justify-between gap-3">
+        <div class="h-10 flex items-center" data-logo-slot="horizontal" data-logo-class="max-h-10 w-auto object-contain"></div>
+        <button type="button" onclick="closeModal('modal-legal')" class="w-8 h-8 rounded-full bg-slate-100 font-bold text-sm">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs sm:text-sm text-slate-700 leading-relaxed max-h-[65vh] overflow-y-auto">
+        <h3 class="text-base font-extrabold text-[#0f2942]" data-i18n="legal_title">Avís Legal i Propietat</h3>
+        <p data-i18n="legal_p1"></p>
+        <p data-i18n="legal_p2"></p>
+        <p class="text-xs font-bold text-[#0f2942] pt-2 border-t border-slate-100">© 2026 Calsi Forestal Tech, S.L. — CalsiForestal</p>
+      </div>
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" onclick="closeModal('modal-legal')" class="px-5 py-2.5 rounded-xl bg-[#0f2942] text-white font-bold text-sm" data-i18n="btn_close">Tancar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-install" class="hidden fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="bg-[#0f2942] text-white p-4 flex items-center justify-between">
+        <h3 class="text-base font-extrabold" data-i18n="install_modal_title">Instal·lar CalsiForestal</h3>
+        <button type="button" onclick="closeModal('modal-install')" class="w-8 h-8 rounded-full bg-white/15 font-bold text-sm">✕</button>
+      </div>
+      <div class="p-5 space-y-4 text-xs sm:text-sm text-slate-700">
+        <p data-i18n="install_modal_intro"></p>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+          <h4 class="font-extrabold text-[#0f2942]" data-i18n="install_android_title">Android (Chrome)</h4>
+          <p class="text-xs" data-i18n="install_android_1"></p>
+        </div>
+        <div class="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-1">
+          <h4 class="font-extrabold text-[#0f2942]" data-i18n="install_ios_title">iPhone / iPad (Safari)</h4>
+          <p class="text-xs" data-i18n="install_ios_1"></p>
+        </div>
+      </div>
+      <div class="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+        <button type="button" onclick="closeModal('modal-install')" class="px-5 py-2.5 rounded-xl bg-[#0f2942] text-white font-bold text-sm" data-i18n="btn_close">Tancar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed top-20 md:top-5 right-4 z-[80] max-w-xs bg-[#0f2942] text-white px-4 py-3 rounded-xl shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2">
+    <span class="w-2.5 h-2.5 rounded-full bg-[#10b981] shrink-0"></span>
+    <span id="toast-text"></span>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APPLICATION ==================== -->
+  <script>
+    /* ==========================================================================
+       1. LOGO LOADER (.jpg -> .png -> Inline Split Pinus Pinea SVG)
+       ========================================================================== */
+    const ROUND_SVG_DATA_URI = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Ccircle cx='60' cy='60' r='56' fill='%23ffffff' stroke='%230f2942' stroke-width='6'/%3E%3Cpath d='M58 96 V58 C50 52 40 48 30 46 C22 44 20 35 28 31 C33 24 44 22 58 22 Z' fill='%2314532d'/%3E%3Cg stroke='%230d9488' stroke-width='3.2' stroke-linecap='round' fill='none'%3E%3Cpath d='M62 96 V26'/%3E%3Cpath d='M62 66 H84 L92 58'/%3E%3Cpath d='M62 52 H78 L88 42'/%3E%3Cpath d='M62 38 H74 L82 30'/%3E%3C/g%3E%3C/svg%3E";
+
+    function mountLogoSlots() {
+      document.querySelectorAll('[data-logo-slot]').forEach((slot) => {
+        const type = slot.getAttribute('data-logo-slot');
+        const cls = slot.getAttribute('data-logo-class') || '';
+        const baseName = type === 'horizontal' ? './logo-horizontal' : './logo-redondo';
+        const svgSymbol = type === 'horizontal' ? '#svg-logo-horizontal' : '#svg-logo-round';
+        const viewBox = type === 'horizontal' ? '0 0 380 96' : '0 0 220 220';
+
+        const img = document.createElement('img');
+        img.alt = 'CalsiForestal';
+        img.className = cls;
+        let triedPng = false;
+        img.onerror = () => {
+          if (!triedPng) {
+            triedPng = true;
+            img.src = `${baseName}.png`;
+          } else {
+            slot.innerHTML = `<svg class="${cls}" viewBox="${viewBox}" role="img" aria-label="CalsiForestal"><use href="${svgSymbol}" /></svg>`;
+          }
+        };
+        img.src = `${baseName}.jpg`;
+        slot.innerHTML = '';
+        slot.appendChild(img);
+      });
+    }
+
+    /* ==========================================================================
+       2. BILINGUAL DICTIONARY (CAT DEFAULT / ES)
+       ========================================================================== */
+    const I18N = {
+      cat: {
+        offline_banner: 'Sense connexió · Dades guardades a la cua local',
+        welcome_headline: 'Gestió forestal professional en temps real.',
+        welcome_subtitle: 'Fitxatge GPS, parts per veu amb IA, mapa KML/GPX, QR de maquinària, estoc i informes PDF per a clients.',
+        lbl_select_operator: 'Perfil d\'Operari / Brigada',
+        welcome_btn_brigada: 'Entrar com a Brigada / Operari',
+        welcome_btn_gerencia: 'Accés Gerència (PIN)',
+        btn_install_app: 'Instal·lar App',
+        badge_app_installed: 'App instal·lada',
+        legal_link: 'Avís Legal',
+        lbl_active_user: 'Usuari actiu',
+        nav_partes: 'Parts i Fitxatge',
+        nav_mapa: 'Mapa GPS i KML',
+        nav_maquinaria: 'Maquinària i QR',
+        nav_epis: 'Magatzem i EPIs',
+        nav_gerencia: 'Gerència i PDF',
+        nav_short_partes: 'Parts',
+        nav_short_mapa: 'Mapa',
+        nav_short_maq: 'Flota',
+        nav_short_epis: 'EPIs',
+        nav_short_ger: 'Gerència',
+        btn_switch_role: 'Canviar usuari / Inici',
+        shift_title: 'Control Horari Legal (GPS)',
+        btn_clock_in: 'Iniciar jornada',
+        btn_clock_pause: 'Pausa',
+        btn_clock_resume: 'Reprendre',
+        btn_clock_out: 'Finalitzar',
+        shift_idle: 'Fora de jornada',
+        shift_active: 'En jornada',
+        shift_paused: 'En pausa',
+        partes_title: 'Parts Diaris',
+        partes_sub: 'Registre ràpid amb dictat per veu IA, GPS i fotos',
+        btn_voice_ai: 'Dictat per veu (IA)',
+        btn_voice_demo: 'Provar exemple',
+        voice_heard: 'Transcripció IA:',
+        btn_open_brk_ticket: 'Obrir tiquet d\'avaria',
+        lbl_finca: 'Obra / Projecte',
+        lbl_tarea: 'Tipus de tasca',
+        lbl_horas: 'Hores',
+        lbl_consumable: 'Consumible usat',
+        lbl_gps: 'Coordenades GPS',
+        btn_get_gps: 'Capturar GPS',
+        lbl_notas: 'Notes / Observacions',
+        btn_add_photo: 'Foto abans/després',
+        btn_remove: 'Treure',
+        btn_save_parte: 'Desar Part Diari',
+        partes_history: 'Historial de Parts',
+        shifts_history: 'Registre de Fitxatges',
+        map_title: 'Mapa GPS i Parcel·les',
+        map_sub: 'Parts (verd), avaries (vermell), fitxatges (blau) i capes KML/GPX',
+        btn_upload_kml: 'Carregar KML / GPX',
+        btn_demo_parcel: 'Parcel·la Demo (Castellterçol)',
+        legend_partes: 'Parts',
+        legend_brk: 'Avaries',
+        legend_shifts: 'Fitxatges',
+        legend_parcel: 'Parcel·la KML/GPX',
+        layer_topo: 'Mapa / Topo',
+        layer_sat: 'Satèl·lit',
+        maq_title: 'Maquinària i Flota QR',
+        maq_sub: 'Control d\'hores, revisions preventives, escàner QR i avaries',
+        btn_scan_qr: 'Escanejar QR',
+        maq_active_breakdowns: 'Avaries Actives',
+        epis_title: 'Magatzem i EPIs',
+        epis_sub: 'Estoc en temps real i lliuraments amb signatura digital',
+        sub_epi_delivery: 'Entrega d\'EPIs',
+        sub_epi_stock: 'Estoc i Consumibles',
+        lbl_operario: 'Operari',
+        lbl_epi_item: 'Equip (descompta estoc)',
+        lbl_talla: 'Talla',
+        lbl_cantidad: 'Quantitat',
+        lbl_firma: 'Signatura de l\'Operari',
+        btn_clear_sig: 'Netejar signatura',
+        btn_save_epi: 'Registrar Lliurament Signat',
+        epis_history: 'Lliuraments Registrats',
+        col_item: 'Article',
+        col_stock: 'Estoc',
+        col_min: 'Mínim',
+        col_adjust: 'Ajustar',
+        ger_badge: 'Panell de Gerència',
+        btn_cloud_settings: 'Núvol (Sheets) i PIN',
+        kpi_hours: 'Hores Totals',
+        kpi_breakdowns: 'Avaries Actives',
+        kpi_low_stock: 'Estoc Baix',
+        kpi_sync: 'Cua Núvol',
+        kpi_margin: 'Marge Global',
+        prof_title: 'Rendibilitat per Obra i Informes PDF',
+        prof_sub: 'Control de pressupost, costos i generació d\'informes A4 per al client',
+        btn_new_project: '+ Nova Obra',
+        btn_gen_pdf: 'Generar Informe PDF Client',
+        ger_exports_title: 'Exportació a Excel / CSV (UTF-8)',
+        btn_exp_partes: 'CSV Parts',
+        btn_exp_shifts: 'CSV Fitxatges',
+        btn_exp_maq: 'CSV Maquinària',
+        btn_exp_epis: 'CSV EPIs/Estoc',
+        btn_exp_prof: 'CSV Obres',
+        ger_reset_title: 'Restablir Dades Demo',
+        ger_reset_sub: 'Torna a carregar les dades d\'exemple netes.',
+        btn_reset_demo: 'Restablir Demo',
+        pin_title: 'PIN de Gerència',
+        pin_wrong: 'PIN incorrecte',
+        pin_hint: 'Demo PIN per defecte: 1234',
+        settings_title: 'Configuració Núvol (Google Sheets) i PIN',
+        lbl_webhook: 'URL del Webhook (Google Apps Script)',
+        lbl_new_pin: 'PIN Gerència (4 dígits)',
+        btn_test_conn: 'Provar connexió',
+        lbl_apps_script: 'Codi Google Apps Script (Backend gratuït)',
+        btn_copy_code: 'Copiar codi',
+        qr_scan_title: 'Escàner QR de Maquinària',
+        qr_sim_title: 'O simula una lectura QR (Demo):',
+        btn_print_qr: 'Imprimir Etiqueta',
+        modal_assign_title: 'Assignar Maquinària',
+        modal_return_title: 'Tornar Maquinària al Magatzem',
+        lbl_add_hours: 'Hores d\'ús realitzades avui',
+        modal_brk_title: 'Reportar Avaria',
+        lbl_severity: 'Gravetat',
+        lbl_brk_desc: 'Descripció',
+        btn_report_brk: 'Registrar Avaria',
+        modal_proj_title: 'Nova Obra / Projecte',
+        lbl_proj_name: 'Nom de l\'obra',
+        lbl_proj_client: 'Client / Ajuntament',
+        lbl_budget: 'Pressupost €',
+        lbl_labor_rate: 'Mà d\'obra €/h',
+        lbl_maq_rate: 'Màquina €/h',
+        btn_cancel: 'Cancel·lar',
+        btn_confirm: 'Confirmar',
+        btn_save: 'Desar',
+        btn_close: 'Tancar',
+        status_available: 'Disponible',
+        status_in_use: 'En ús',
+        status_broken: 'Avaria',
+        btn_assign: 'Assignar',
+        btn_return: 'Tornar',
+        btn_breakdown: 'Avaria',
+        btn_repaired: 'Reparada',
+        btn_qr_label: 'Etiqueta QR',
+        btn_delete: 'Eliminar',
+        assigned_to: 'Assignada a',
+        maint_label: 'Pròxima revisió',
+        maint_due: 'REVISIÓ PENDENT',
+        low_stock_badge: 'Estoc baix',
+        sync_ok: 'Sincronitzat',
+        sync_pending: 'pendents',
+        sync_offline: 'Mode offline',
+        legal_title: 'Avís Legal i Propietat',
+        legal_p1: 'CalsiForestal Pro és propietat de Calsi Forestal Tech, S.L. Dissenyat per a la gestió digital de brigades forestals, control horari, maquinària i rendibilitat d\'obres.',
+        legal_p2: 'Les dades es desen localment per treballar sense cobertura al bosc i es sincronitzen amb el núvol configurat per l\'empresa.',
+        install_modal_title: 'Instal·lar CalsiForestal',
+        install_modal_intro: 'Instal·la l\'app al mòbil per obrir-la a pantalla completa i treballar sense cobertura.',
+        install_android_title: 'Android (Chrome)',
+        install_android_1: 'Menú (⋮) → «Instal·lar aplicació» o «Afegir a pantalla d\'inici».',
+        install_ios_title: 'iPhone / iPad (Safari)',
+        install_ios_1: 'Botó Compartir → «Afegir a la pantalla d\'inici».',
+        tasks: ['Desbrossament', 'Franja de seguretat', 'Poda', 'Tala', 'Retirada biomassa'],
+        severities: [{ val: 'leve', label: 'Lleu' }, { val: 'media', label: 'Mitjana' }, { val: 'urgente', label: 'Urgent' }],
+        sizes: ['Única', 'S', 'M', 'L', 'XL', '39', '40', '41', '42', '43', '44', '45', '46'],
+        none_consumable: 'Cap consumible',
+        toast_saved: 'Registre desat correctament',
+        toast_sig_req: 'Cal la signatura de l\'operari abans de desar',
+        toast_pdf_ok: 'Informe PDF generat i descarregat',
+        toast_csv_ok: 'Arxiu CSV descarregat',
+        toast_copied: 'Codi Apps Script copiat al porta-retalls',
+        toast_synced: 'Dades sincronitzades al núvol',
+        toast_no_webhook: 'Configura la URL del Webhook a Gerència → Núvol',
+        toast_kml_ok: 'Capa KML/GPX carregada al mapa'
+      },
+      es: {
+        offline_banner: 'Sin conexión · Datos guardados en cola local',
+        welcome_headline: 'Gestión forestal profesional en tiempo real.',
+        welcome_subtitle: 'Fichaje GPS, partes por voz con IA, mapa KML/GPX, QR de maquinaria, stock e informes PDF para clientes.',
+        lbl_select_operator: 'Perfil de Operario / Brigada',
+        welcome_btn_brigada: 'Entrar como Brigada / Operario',
+        welcome_btn_gerencia: 'Acceso Gerencia (PIN)',
+        btn_install_app: 'Instalar App',
+        badge_app_installed: 'App instalada',
+        legal_link: 'Aviso Legal',
+        lbl_active_user: 'Usuario activo',
+        nav_partes: 'Partes y Fichaje',
+        nav_mapa: 'Mapa GPS y KML',
+        nav_maquinaria: 'Maquinaria y QR',
+        nav_epis: 'Almacén y EPIs',
+        nav_gerencia: 'Gerencia y PDF',
+        nav_short_partes: 'Partes',
+        nav_short_mapa: 'Mapa',
+        nav_short_maq: 'Flota',
+        nav_short_epis: 'EPIs',
+        nav_short_ger: 'Gerencia',
+        btn_switch_role: 'Cambiar usuario / Inicio',
+        shift_title: 'Control Horario Legal (GPS)',
+        btn_clock_in: 'Iniciar jornada',
+        btn_clock_pause: 'Pausa',
+        btn_clock_resume: 'Reanudar',
+        btn_clock_out: 'Finalizar',
+        shift_idle: 'Fuera de jornada',
+        shift_active: 'En jornada',
+        shift_paused: 'En pausa',
+        partes_title: 'Partes Diarios',
+        partes_sub: 'Registro rápido con dictado por voz IA, GPS y fotos',
+        btn_voice_ai: 'Dictado por voz (IA)',
+        btn_voice_demo: 'Probar ejemplo',
+        voice_heard: 'Transcripción IA:',
+        btn_open_brk_ticket: 'Abrir parte de avería',
+        lbl_finca: 'Obra / Proyecto',
+        lbl_tarea: 'Tipo de tarea',
+        lbl_horas: 'Horas',
+        lbl_consumable: 'Consumible usado',
+        lbl_gps: 'Coordenadas GPS',
+        btn_get_gps: 'Capturar GPS',
+        lbl_notas: 'Notas / Observaciones',
+        btn_add_photo: 'Foto antes/después',
+        btn_remove: 'Quitar',
+        btn_save_parte: 'Guardar Parte Diario',
+        partes_history: 'Historial de Partes',
+        shifts_history: 'Registro de Fichajes',
+        map_title: 'Mapa GPS y Parcelas',
+        map_sub: 'Partes (verde), averías (rojo), fichajes (azul) y capas KML/GPX',
+        btn_upload_kml: 'Cargar KML / GPX',
+        btn_demo_parcel: 'Parcela Demo (Castellterçol)',
+        legend_partes: 'Partes',
+        legend_brk: 'Averías',
+        legend_shifts: 'Fichajes',
+        legend_parcel: 'Parcela KML/GPX',
+        layer_topo: 'Mapa / Topo',
+        layer_sat: 'Satélite',
+        maq_title: 'Maquinaria y Flota QR',
+        maq_sub: 'Control de horas, revisiones preventivas, escáner QR y averías',
+        btn_scan_qr: 'Escanear QR',
+        maq_active_breakdowns: 'Averías Activas',
+        epis_title: 'Almacén y EPIs',
+        epis_sub: 'Stock en tiempo real y entregas con firma digital',
+        sub_epi_delivery: 'Entrega de EPIs',
+        sub_epi_stock: 'Stock y Consumibles',
+        lbl_operario: 'Operario',
+        lbl_epi_item: 'Equipo (descuenta stock)',
+        lbl_talla: 'Talla',
+        lbl_cantidad: 'Cantidad',
+        lbl_firma: 'Firma del Operario',
+        btn_clear_sig: 'Limpiar firma',
+        btn_save_epi: 'Registrar Entrega Firmada',
+        epis_history: 'Entregas Registradas',
+        col_item: 'Artículo',
+        col_stock: 'Stock',
+        col_min: 'Mínimo',
+        col_adjust: 'Ajustar',
+        ger_badge: 'Panel de Gerencia',
+        btn_cloud_settings: 'Nube (Sheets) y PIN',
+        kpi_hours: 'Horas Totales',
+        kpi_breakdowns: 'Averías Activas',
+        kpi_low_stock: 'Stock Bajo',
+        kpi_sync: 'Cola Nube',
+        kpi_margin: 'Margen Global',
+        prof_title: 'Rentabilidad por Obra e Informes PDF',
+        prof_sub: 'Control de presupuesto, costes y generación de informes A4 para cliente',
+        btn_new_project: '+ Nueva Obra',
+        btn_gen_pdf: 'Generar Informe PDF Cliente',
+        ger_exports_title: 'Exportación a Excel / CSV (UTF-8)',
+        btn_exp_partes: 'CSV Partes',
+        btn_exp_shifts: 'CSV Fichajes',
+        btn_exp_maq: 'CSV Maquinaria',
+        btn_exp_epis: 'CSV EPIs/Stock',
+        btn_exp_prof: 'CSV Obras',
+        ger_reset_title: 'Restablecer Datos Demo',
+        ger_reset_sub: 'Vuelve a cargar los datos de ejemplo limpios.',
+        btn_reset_demo: 'Restablecer Demo',
+        pin_title: 'PIN de Gerencia',
+        pin_wrong: 'PIN incorrecto',
+        pin_hint: 'Demo PIN por defecto: 1234',
+        settings_title: 'Configuración Nube (Google Sheets) y PIN',
+        lbl_webhook: 'URL del Webhook (Google Apps Script)',
+        lbl_new_pin: 'PIN Gerencia (4 dígitos)',
+        btn_test_conn: 'Probar conexión',
+        lbl_apps_script: 'Código Google Apps Script (Backend gratuito)',
+        btn_copy_code: 'Copiar código',
+        qr_scan_title: 'Escáner QR de Maquinaria',
+        qr_sim_title: 'O simula una lectura QR (Demo):',
+        btn_print_qr: 'Imprimir Etiqueta',
+        modal_assign_title: 'Asignar Maquinaria',
+        modal_return_title: 'Devolver Maquinaria al Almacén',
+        lbl_add_hours: 'Horas de uso realizadas hoy',
+        modal_brk_title: 'Reportar Avería',
+        lbl_severity: 'Gravedad',
+        lbl_brk_desc: 'Descripción',
+        btn_report_brk: 'Registrar Avería',
+        modal_proj_title: 'Nueva Obra / Proyecto',
+        lbl_proj_name: 'Nombre de la obra',
+        lbl_proj_client: 'Cliente / Ayuntamiento',
+        lbl_budget: 'Presupuesto €',
+        lbl_labor_rate: 'Mano obra €/h',
+        lbl_maq_rate: 'Máquina €/h',
+        btn_cancel: 'Cancelar',
+        btn_confirm: 'Confirmar',
+        btn_save: 'Guardar',
+        btn_close: 'Cerrar',
+        status_available: 'Disponible',
+        status_in_use: 'En uso',
+        status_broken: 'Avería',
+        btn_assign: 'Asignar',
+        btn_return: 'Devolver',
+        btn_breakdown: 'Avería',
+        btn_repaired: 'Reparada',
+        btn_qr_label: 'Etiqueta QR',
+        btn_delete: 'Eliminar',
+        assigned_to: 'Asignada a',
+        maint_label: 'Próxima revisión',
+        maint_due: 'REVISIÓN PENDIENTE',
+        low_stock_badge: 'Stock bajo',
+        sync_ok: 'Sincronizado',
+        sync_pending: 'pendientes',
+        sync_offline: 'Modo offline',
+        legal_title: 'Aviso Legal y Propiedad',
+        legal_p1: 'CalsiForestal Pro es propiedad de Calsi Forestal Tech, S.L. Diseñado para la gestión digital de brigadas forestales, control horario, maquinaria y rentabilidad de obras.',
+        legal_p2: 'Los datos se guardan localmente para trabajar sin cobertura en el monte y se sincronizan con la nube configurada por la empresa.',
+        install_modal_title: 'Instalar CalsiForestal',
+        install_modal_intro: 'Instala la app en tu móvil para abrirla a pantalla completa y trabajar sin cobertura.',
+        install_android_title: 'Android (Chrome)',
+        install_android_1: 'Menú (⋮) → «Instalar aplicación» o «Añadir a pantalla de inicio».',
+        install_ios_title: 'iPhone / iPad (Safari)',
+        install_ios_1: 'Botón Compartir → «Añadir a pantalla de inicio».',
+        tasks: ['Desbroce', 'Franja de seguridad', 'Poda', 'Tala', 'Retirada biomasa'],
+        severities: [{ val: 'leve', label: 'Leve' }, { val: 'media', label: 'Media' }, { val: 'urgente', label: 'Urgente' }],
+        sizes: ['Única', 'S', 'M', 'L', 'XL', '39', '40', '41', '42', '43', '44', '45', '46'],
+        none_consumable: 'Sin consumible',
+        toast_saved: 'Registro guardado correctamente',
+        toast_sig_req: 'Hace falta la firma del operario antes de guardar',
+        toast_pdf_ok: 'Informe PDF generado y descargado',
+        toast_csv_ok: 'Archivo CSV descargado',
+        toast_copied: 'Código Apps Script copiado al portapapeles',
+        toast_synced: 'Datos sincronizados en la nube',
+        toast_no_webhook: 'Configura la URL del Webhook en Gerencia → Nube',
+        toast_kml_ok: 'Capa KML/GPX cargada en el mapa'
+      }
+    };
+
+    const APPS_SCRIPT_TEMPLATE = `function doPost(e) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var data = JSON.parse(e.postData.contents);
+  var sheetName = data.type || 'CalsiForestal_Logs';
+  var sheet = ss.getSheetByName(sheetName) || ss.insertSheet(sheetName);
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['Timestamp', 'Type', 'Operator', 'Payload JSON']);
+  }
+  sheet.appendRow([new Date(), data.type, data.operator || '', JSON.stringify(data.payload)]);
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}`;
+
+    /* ==========================================================================
+       3. STATE & REALISTIC CATALAN FORESTRY DEMO DATA
+       ========================================================================== */
+    const STORAGE_KEY = 'calsiforestal_pro_v2_state';
+    let currentLang = localStorage.getItem('calsiforestal_lang') || 'cat';
+    let currentTab = 'partes';
+    let currentUser = 'Marc Soler';
+    let isManagementUnlocked = false;
+    let pendingPhotoDataUrl = '';
+    let pendingReportGps = null;
+    let state = null;
+
+    function getDefaultDemoState() {
+      const today = new Date().toLocaleDateString('es-ES');
+      return {
+        settings: {
+          pin: '1234',
+          webhookUrl: ''
+        },
+        pendingSync: [],
+        projects: [
+          { id: 'proj-1', name: 'Franja de seguretat Castellterçol', client: 'Ajuntament de Castellterçol', budget: 4800, laborRate: 28, machineRate: 15, lat: 41.7512, lng: 2.1218 },
+          { id: 'proj-2', name: 'Neteja parcel·la Sabadell Nord', client: 'Comunitat Can Deu', budget: 2400, laborRate: 26, machineRate: 12, lat: 41.5762, lng: 2.0885 },
+          { id: 'proj-3', name: 'Aclarida pi pinyer Sant Llorenç', client: 'Finca Masia del Bosc', budget: 3600, laborRate: 30, machineRate: 16, lat: 41.6415, lng: 2.0241 }
+        ],
+        partes: [
+          {
+            id: 'p-1', date: today + ' 13:30', operario: 'Marc Soler', projectId: 'proj-1',
+            tareaIdx: 1, horas: 8, consumable: 'Fil desbrossadora 3mm',
+            notas: 'Obertura de franja perimetral de 25m al sector nord. Restes triturades.',
+            lat: 41.7521, lng: 2.1230, photo: ''
+          },
+          {
+            id: 'p-2', date: today + ' 16:00', operario: 'Jordi Puig', projectId: 'proj-3',
+            tareaIdx: 2, horas: 6.5, consumable: 'Oli 2T Stihl (1L)',
+            notas: 'Poda selectiva i aclarida sota massa de Pinus pinea.',
+            lat: 41.6422, lng: 2.0255, photo: ''
+          }
+        ],
+        shifts: [
+          { id: 's-1', date: today, operario: 'Marc Soler', start: '07:30', end: '15:30', durationMin: 480, lat: 41.7510, lng: 2.1215 }
+        ],
+        activeShift: null,
+        maquinaria: [
+          { id: 'm-1', code: 'MOT-01', name: 'Motoserra Stihl MS 261', status: 'in_use', worker: 'Marc Soler', hours: 22, maintInterval: 25, breakdown: null, lat: 41.7520, lng: 2.1225 },
+          { id: 'm-2', code: 'DES-04', name: 'Desbrossadora Stihl FS 460', status: 'available', worker: '', hours: 48, maintInterval: 50, breakdown: null, lat: 41.5760, lng: 2.0880 },
+          { id: 'm-3', code: 'VEH-02', name: 'Pick-up 4x4 Toyota Hilux', status: 'in_use', worker: 'Jordi Puig', hours: 112, maintInterval: 150, breakdown: null, lat: 41.6418, lng: 2.0249 },
+          {
+            id: 'm-4', code: 'BIO-01', name: 'Biotrituradora Forestal', status: 'broken', worker: '', hours: 54, maintInterval: 50,
+            breakdown: { severity: 'urgente', desc: 'Fulles malmeses i vibració al rotor.', date: today },
+            lat: 41.7505, lng: 2.1202
+          }
+        ],
+        stock: [
+          { id: 'st-1', name: 'Fil desbrossadora 3mm', category: 'consumable', qty: 4, min: 5 },
+          { id: 'st-2', name: 'Oli 2T Stihl (1L)', category: 'consumable', qty: 12, min: 6 },
+          { id: 'st-3', name: 'Cadenes 3/8" motoserra', category: 'consumable', qty: 3, min: 4 },
+          { id: 'st-4', name: 'Botes antitall classe 2', category: 'epi', qty: 5, min: 3 },
+          { id: 'st-5', name: 'Pantalons antitall', category: 'epi', qty: 2, min: 3 },
+          { id: 'st-6', name: 'Casc forestal amb pantalla', category: 'epi', qty: 6, min: 3 },
+          { id: 'st-7', name: 'Guants antitall', category: 'epi', qty: 9, min: 5 }
+        ],
+        epis: [
+          { id: 'e-1', date: today, operario: 'Marc Soler', itemId: 'st-4', itemName: 'Botes antitall classe 2', talla: '43', cantidad: 1, signature: '' }
+        ]
+      };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        state = raw ? JSON.parse(raw) : getDefaultDemoState();
+      } catch (e) {
+        state = getDefaultDemoState();
+      }
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Memòria local plena.');
+      }
+      updateSyncUI();
+    }
+
+    function t(key) { return I18N[currentLang][key] || key; }
+
+    /* ==========================================================================
+       4. ACCESS CONTROL, PIN PAD & WELCOME SCREEN
+       ========================================================================== */
+    function enterAsOperator() {
+      currentUser = document.getElementById('welcome-operator-select').value;
+      updateUserBadges();
+      hideWelcomeScreen();
+      switchTab('partes');
+    }
+
+    let pinBuffer = '';
+    function openPinModal() {
+      pinBuffer = '';
+      renderPinDots();
+      document.getElementById('pin-error').classList.add('hidden');
+      document.getElementById('modal-pin').classList.remove('hidden');
+    }
+
+    function pressPinDigit(d) {
+      if (pinBuffer.length >= 4) return;
+      pinBuffer += d;
+      renderPinDots();
+      if (pinBuffer.length === 4) {
+        if (pinBuffer === (state.settings.pin || '1234')) {
+          isManagementUnlocked = true;
+          closeModal('modal-pin');
+          hideWelcomeScreen();
+          switchTab('gerencia');
+        } else {
+          document.getElementById('pin-error').classList.remove('hidden');
+          setTimeout(() => { pinBuffer = ''; renderPinDots(); }, 500);
+        }
+      }
+    }
+
+    function clearPinInput() { pinBuffer = ''; renderPinDots(); }
+    function backspacePin() { pinBuffer = pinBuffer.slice(0, -1); renderPinDots(); }
+
+    function renderPinDots() {
+      const dots = document.getElementById('pin-dots').children;
+      for (let i = 0; i < 4; i++) {
+        dots[i].className = i < pinBuffer.length
+          ? 'w-4 h-4 rounded-full bg-[#14532d] border-2 border-[#14532d]'
+          : 'w-4 h-4 rounded-full border-2 border-[#0f2942]';
+      }
+    }
+
+    function requestManagementTab() {
+      if (isManagementUnlocked) {
+        switchTab('gerencia');
+      } else {
+        openPinModal();
+      }
+    }
+
+    function hideWelcomeScreen() {
+      const ws = document.getElementById('welcome-screen');
+      ws.classList.add('welcome-hidden');
+      setTimeout(() => ws.classList.add('hidden'), 260);
+    }
+
+    function showWelcomeScreen() {
+      const ws = document.getElementById('welcome-screen');
+      ws.classList.remove('hidden');
+      requestAnimationFrame(() => ws.classList.remove('welcome-hidden'));
+    }
+
+    function updateUserBadges() {
+      document.getElementById('mobile-user-badge').textContent = currentUser;
+      document.getElementById('desktop-user-badge').textContent = currentUser;
+      document.getElementById('shift-operator-name').textContent = currentUser;
+      const epiOp = document.getElementById('epi-operario');
+      if (epiOp && !epiOp.value) epiOp.value = currentUser;
+    }
+
+    /* ==========================================================================
+       5. CLOUD SYNC (GOOGLE SHEETS WEBHOOK) + OFFLINE QUEUE
+       ========================================================================== */
+    function queueCloudSync(type, payload) {
+      state.pendingSync.push({
+        id: 'sync-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        type,
+        operator: currentUser,
+        timestamp: new Date().toISOString(),
+        payload
+      });
+      saveState();
+      if (navigator.onLine && state.settings.webhookUrl) {
+        triggerCloudSync(true);
+      }
+    }
+
+    async function triggerCloudSync(silent = false) {
+      if (!navigator.onLine) {
+        if (!silent) showToast(t('sync_offline'));
+        updateSyncUI();
+        return;
+      }
+      if (!state.settings.webhookUrl) {
+        if (!silent) showToast(t('toast_no_webhook'));
+        return;
+      }
+      if (!state.pendingSync.length) {
+        if (!silent) showToast(t('sync_ok'));
+        return;
+      }
+
+      const remaining = [];
+      for (const item of state.pendingSync) {
+        try {
+          await fetch(state.settings.webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(item)
+          });
+        } catch (err) {
+          remaining.push(item);
+        }
+      }
+      state.pendingSync = remaining;
+      saveState();
+      if (!silent) showToast(t('toast_synced'));
+      renderGerencia();
+    }
+
+    function updateSyncUI() {
+      const offline = !navigator.onLine;
+      const pending = state ? state.pendingSync.length : 0;
+      document.getElementById('offline-banner').classList.toggle('hidden', !offline);
+
+      document.querySelectorAll('[data-sync-pill]').forEach((pill) => {
+        const dot = pill.querySelector('[data-sync-dot]');
+        const lbl = pill.querySelector('[data-sync-label]');
+        if (offline) {
+          pill.className = pill.className.replace(/bg-\S+|text-\S+|border-\S+/g, '') + ' bg-amber-50 text-amber-900 border-amber-300';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+          lbl.textContent = t('sync_offline');
+        } else if (pending > 0) {
+          pill.className = pill.className.replace(/bg-\S+|text-\S+|border-\S+/g, '') + ' bg-teal-50 text-teal-900 border-teal-300';
+          dot.className = 'w-2 h-2 rounded-full bg-teal-500';
+          lbl.textContent = `${pending} ${t('sync_pending')}`;
+        } else {
+          pill.className = pill.className.replace(/bg-\S+|text-\S+|border-\S+/g, '') + ' bg-emerald-50 text-emerald-900 border-emerald-200';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          lbl.textContent = t('sync_ok');
+        }
+      });
+    }
+
+    function openSettingsModal() {
+      document.getElementById('settings-webhook').value = state.settings.webhookUrl || '';
+      document.getElementById('settings-pin').value = state.settings.pin || '1234';
+      document.getElementById('apps-script-code').value = APPS_SCRIPT_TEMPLATE;
+      document.getElementById('modal-settings').classList.remove('hidden');
+    }
+
+    function saveSettings() {
+      const url = document.getElementById('settings-webhook').value.trim();
+      const pin = document.getElementById('settings-pin').value.trim();
+      if (pin.length === 4 && /^\d{4}$/.test(pin)) state.settings.pin = pin;
+      state.settings.webhookUrl = url;
+      saveState();
+      closeModal('modal-settings');
+      showToast(t('toast_saved'));
+    }
+
+    async function testWebhookConnection() {
+      const url = document.getElementById('settings-webhook').value.trim();
+      if (!url) return showToast(t('toast_no_webhook'));
+      try {
+        await fetch(url, { method: 'POST', mode: 'no-cors', body: JSON.stringify({ type: 'PING', operator: currentUser, payload: { test: true } }) });
+        showToast(t('toast_synced'));
+      } catch (e) {
+        showToast('Error de connexió');
+      }
+    }
+
+    function copyAppsScriptCode() {
+      const ta = document.getElementById('apps-script-code');
+      ta.select();
+      ta.setSelectionRange(0, 99999);
+      document.execCommand('copy');
+      showToast(t('toast_copied'));
+    }
+
+    /* ==========================================================================
+       6. LEGAL TIME TRACKING (CONTROL HORARI AMB GPS)
+       ========================================================================== */
+    let shiftTimerInterval = null;
+
+    function getCurrentGPS(callback) {
+      if (!navigator.geolocation) {
+        callback({ lat: 41.5463 + (Math.random() - 0.5) * 0.01, lng: 2.1086 + (Math.random() - 0.5) * 0.01 });
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => callback({ lat: +pos.coords.latitude.toFixed(5), lng: +pos.coords.longitude.toFixed(5) }),
+        () => callback({ lat: 41.7512 + (Math.random() - 0.5) * 0.008, lng: 2.1218 + (Math.random() - 0.5) * 0.008 }),
+        { timeout: 4500 }
+      );
+    }
+
+    function handleClockIn() {
+      getCurrentGPS((coords) => {
+        state.activeShift = {
+          operario: currentUser,
+          startTs: Date.now(),
+          pausedMs: 0,
+          pauseStartTs: null,
+          startStr: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+          lat: coords.lat,
+          lng: coords.lng
+        };
+        saveState();
+        updateShiftUI();
+        showToast(t('shift_active'));
+      });
+    }
+
+    function handleClockPause() {
+      if (!state.activeShift) return;
+      if (!state.activeShift.pauseStartTs) {
+        state.activeShift.pauseStartTs = Date.now();
+      } else {
+        state.activeShift.pausedMs += Date.now() - state.activeShift.pauseStartTs;
+        state.activeShift.pauseStartTs = null;
+      }
+      saveState();
+      updateShiftUI();
+    }
+
+    function handleClockOut() {
+      if (!state.activeShift) return;
+      const sh = state.activeShift;
+      const endTs = Date.now();
+      const extraPause = sh.pauseStartTs ? (endTs - sh.pauseStartTs) : 0;
+      const workedMin = Math.max(1, Math.round((endTs - sh.startTs - sh.pausedMs - extraPause) / 60000));
+      const log = {
+        id: 's-' + Date.now(),
+        date: new Date().toLocaleDateString('es-ES'),
+        operario: sh.operario,
+        start: sh.startStr,
+        end: new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+        durationMin: workedMin,
+        lat: sh.lat,
+        lng: sh.lng
+      };
+      state.shifts.unshift(log);
+      state.activeShift = null;
+      queueCloudSync('FITXATGE', log);
+      saveState();
+      updateShiftUI();
+      renderShifts();
+      showToast(t('toast_saved'));
+    }
+
+    function updateShiftUI() {
+      const sh = state.activeShift;
+      const btnIn = document.getElementById('btn-clock-in');
+      const btnPause = document.getElementById('btn-clock-pause');
+      const btnOut = document.getElementById('btn-clock-out');
+      const badge = document.getElementById('shift-status-badge');
+      const gpsLbl = document.getElementById('shift-gps-label');
+
+      if (!sh) {
+        btnIn.disabled = false;
+        btnPause.disabled = true;
+        btnOut.disabled = true;
+        badge.textContent = t('shift_idle');
+        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white/15 text-white';
+        document.getElementById('shift-timer').textContent = '00:00:00';
+        gpsLbl.textContent = 'GPS: --';
+        return;
+      }
+
+      btnIn.disabled = true;
+      btnPause.disabled = false;
+      btnOut.disabled = false;
+      gpsLbl.textContent = `GPS: ${sh.lat}, ${sh.lng}`;
+
+      const isPaused = !!sh.pauseStartTs;
+      btnPause.querySelector('span').textContent = isPaused ? t('btn_clock_resume') : t('btn_clock_pause');
+      badge.textContent = isPaused ? t('shift_paused') : t('shift_active');
+      badge.className = isPaused
+        ? 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-amber-400 text-slate-950'
+        : 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-400 text-slate-950';
+
+      const now = isPaused ? sh.pauseStartTs : Date.now();
+      const elapsedSec = Math.max(0, Math.floor((now - sh.startTs - sh.pausedMs) / 1000));
+      const hh = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+      const mm = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+      const ss = String(elapsedSec % 60).padStart(2, '0');
+      document.getElementById('shift-timer').textContent = `${hh}:${mm}:${ss}`;
+    }
+
+    function renderShifts() {
+      const list = document.getElementById('shifts-list');
+      list.innerHTML = state.shifts.slice(0, 6).map((s) => `
+        <div class="bg-white rounded-xl border border-slate-200 p-3 text-xs space-y-1">
+          <div class="flex justify-between font-extrabold text-[#0f2942]">
+            <span>${escapeHtml(s.operario)}</span>
+            <span class="text-[#14532d]">${s.start} - ${s.end}</span>
+          </div>
+          <div class="flex justify-between text-slate-500 font-semibold">
+            <span>${s.date} (${Math.floor(s.durationMin / 60)}h ${s.durationMin % 60}m)</span>
+            <span>${s.lat}, ${s.lng}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* ==========================================================================
+       7. DAILY REPORTS + AI VOICE DICTATION
+       ========================================================================== */
+    function startVoiceDictation() {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        runDemoVoiceExample();
+        return;
+      }
+      const btn = document.getElementById('btn-voice-dictate');
+      const rec = new SpeechRec();
+      rec.lang = currentLang === 'cat' ? 'ca-ES' : 'es-ES';
+      rec.interimResults = false;
+      rec.maxAlternatives = 1;
+
+      btn.classList.add('voice-listening', 'bg-red-600');
+      rec.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        parseVoiceTranscript(transcript);
+      };
+      rec.onerror = () => {
+        showToast('Micròfon no disponible. Executant exemple IA.');
+        runDemoVoiceExample();
+      };
+      rec.onend = () => {
+        btn.classList.remove('voice-listening', 'bg-red-600');
+      };
+      rec.start();
+    }
+
+    function runDemoVoiceExample() {
+      const sample = currentLang === 'cat'
+        ? "Avui a Castellterçol hem fet 5 hores de desbrossament i s'ha trencat el capçal de la Stihl FS 460"
+        : "Hoy en Castellterçol hemos hecho 5 horas de desbroce y se ha roto el cabezal de la Stihl FS 460";
+      parseVoiceTranscript(sample);
+    }
+
+    function parseVoiceTranscript(text) {
+      const lower = text.toLowerCase();
+      document.getElementById('voice-feedback-box').classList.remove('hidden');
+      document.getElementById('voice-transcript-text').textContent = `"${text}"`;
+
+      // 1. Match project
+      const matchedProj = state.projects.find((p) => {
+        const words = p.name.toLowerCase().split(/\s+/).filter((w) => w.length > 4);
+        return words.some((w) => lower.includes(w));
+      });
+      if (matchedProj) document.getElementById('parte-project').value = matchedProj.id;
+
+      // 2. Match hours
+      const hoursMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*(?:hores|horas|h\b)/);
+      if (hoursMatch) document.getElementById('parte-horas').value = hoursMatch[1].replace(',', '.');
+
+      // 3. Match task
+      const taskKeywords = [
+        ['desbross', 'desbroc'],
+        ['franja', 'prevenci', 'seguretat', 'seguridad'],
+        ['poda', 'aclarid'],
+        ['tala', 'tallar'],
+        ['biomassa', 'biomasa', 'tritur']
+      ];
+      taskKeywords.forEach((keys, idx) => {
+        if (keys.some((k) => lower.includes(k))) document.getElementById('parte-tarea').value = String(idx);
+      });
+
+      // 4. Fill notes
+      document.getElementById('parte-notas').value = text;
+
+      // 5. Detect breakdown keywords
+      const brkBox = document.getElementById('voice-breakdown-alert');
+      const hasBreakdown = /(trencat|avaria|averia|falla|roto|capçal|cabezal|motor)/.test(lower);
+      if (hasBreakdown) {
+        const matchedMachine = state.maquinaria.find((m) =>
+          lower.includes(m.code.toLowerCase()) ||
+          m.name.toLowerCase().split(' ').some((w) => w.length > 3 && lower.includes(w))
+        ) || state.maquinaria[1];
+
+        document.getElementById('voice-breakdown-msg').textContent =
+          `⚠️ ${currentLang === 'cat' ? 'Avaria detectada' : 'Avería detectada'}: ${matchedMachine.name}`;
+        document.getElementById('voice-breakdown-action').onclick = () => {
+          openBreakdownModal(matchedMachine.id, text);
+        };
+        brkBox.classList.remove('hidden');
+      } else {
+        brkBox.classList.add('hidden');
+      }
+    }
+
+    function captureReportGPS() {
+      getCurrentGPS((coords) => {
+        pendingReportGps = coords;
+        document.getElementById('parte-gps-text').textContent = `${coords.lat}, ${coords.lng}`;
+      });
+    }
+
+    function handlePhotoUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 720;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width * scale;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          pendingPhotoDataUrl = canvas.toDataURL('image/jpeg', 0.65);
+          document.getElementById('parte-foto-preview').src = pendingPhotoDataUrl;
+          document.getElementById('parte-foto-preview-wrap').classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearPhotoPreview() {
+      pendingPhotoDataUrl = '';
+      document.getElementById('parte-foto').value = '';
+      document.getElementById('parte-foto-preview-wrap').classList.add('hidden');
+    }
+
+    function handleSaveParte(e) {
+      e.preventDefault();
+      const projId = document.getElementById('parte-project').value;
+      const proj = state.projects.find((p) => p.id === projId);
+      const consId = document.getElementById('parte-consumable').value;
+      let consName = '';
+      if (consId) {
+        const st = state.stock.find((s) => s.id === consId);
+        if (st) {
+          consName = st.name;
+          st.qty = Math.max(0, st.qty - 1);
+        }
+      }
+
+      const now = new Date();
+      const parte = {
+        id: 'p-' + Date.now(),
+        date: now.toLocaleDateString('es-ES') + ' ' + now.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }),
+        operario: currentUser,
+        projectId: projId,
+        tareaIdx: parseInt(document.getElementById('parte-tarea').value, 10) || 0,
+        horas: parseFloat(document.getElementById('parte-horas').value) || 0,
+        consumable: consName,
+        notas: document.getElementById('parte-notas').value.trim(),
+        lat: pendingReportGps ? pendingReportGps.lat : (proj ? proj.lat : 41.5463),
+        lng: pendingReportGps ? pendingReportGps.lng : (proj ? proj.lng : 2.1086),
+        photo: pendingPhotoDataUrl
+      };
+
+      state.partes.unshift(parte);
+      queueCloudSync('PART_DIARI', parte);
+      saveState();
+      e.target.reset();
+      document.getElementById('parte-horas').value = '8';
+      pendingReportGps = null;
+      document.getElementById('parte-gps-text').textContent = t('btn_get_gps');
+      clearPhotoPreview();
+      renderAll();
+      showToast(t('toast_saved'));
+    }
+
+    function renderPartes() {
+      const list = document.getElementById('partes-list');
+      list.innerHTML = state.partes.map((p) => {
+        const proj = state.projects.find((x) => x.id === p.projectId);
+        const taskLabel = I18N[currentLang].tasks[p.tareaIdx] || I18N[currentLang].tasks[0];
+        return `
+          <article class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex gap-3 items-start">
+            ${p.photo ? `<button type="button" onclick="openLightbox('${p.photo}', '${escapeHtml(proj ? proj.name : '')}')" class="shrink-0 w-16 h-16 rounded-xl overflow-hidden border border-slate-200"><img src="${p.photo}" class="w-full h-full object-cover" /></button>` : ''}
+            <div class="flex-1 min-w-0 space-y-1">
+              <div class="flex items-start justify-between gap-2">
+                <h3 class="text-sm font-extrabold text-[#0f2942]">${escapeHtml(proj ? proj.name : 'Obra')}</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#14532d]/10 text-[#14532d]">${p.horas} h</span>
+              </div>
+              <p class="text-xs font-semibold text-slate-600">${escapeHtml(p.operario)} • <span class="text-[#0d9488] font-bold">${taskLabel}</span> • ${p.date}</p>
+              ${p.consumable ? `<p class="text-[11px] font-bold text-amber-700">📦 ${escapeHtml(p.consumable)}</p>` : ''}
+              ${p.notas ? `<p class="text-xs text-slate-600">${escapeHtml(p.notas)}</p>` : ''}
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    /* ==========================================================================
+       8. INTERACTIVE GPS MAP + KML / GPX LOADER (LEAFLET.JS)
+       ========================================================================== */
+    let forestMap = null;
+    let osmLayer = null;
+    let satLayer = null;
+    let markersLayer = null;
+    let parcelLayer = null;
+
+    function initMap() {
+      if (forestMap || typeof L === 'undefined') return;
+      forestMap = L.map('forest-map').setView([41.66, 2.08], 11);
+      osmLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap' }).addTo(forestMap);
+      satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri' });
+      markersLayer = L.layerGroup().addTo(forestMap);
+      parcelLayer = L.layerGroup().addTo(forestMap);
+      refreshMapMarkers();
+    }
+
+    function setMapLayer(type) {
+      if (!forestMap) return;
+      if (type === 'sat') {
+        forestMap.removeLayer(osmLayer);
+        satLayer.addTo(forestMap);
+        document.getElementById('map-btn-sat').className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white text-[#0f2942] shadow-2xs';
+        document.getElementById('map-btn-osm').className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+      } else {
+        forestMap.removeLayer(satLayer);
+        osmLayer.addTo(forestMap);
+        document.getElementById('map-btn-osm').className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white text-[#0f2942] shadow-2xs';
+        document.getElementById('map-btn-sat').className = 'px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+      }
+    }
+
+    function refreshMapMarkers() {
+      if (!markersLayer) return;
+      markersLayer.clearLayers();
+
+      // Green: Daily Reports
+      state.partes.forEach((p) => {
+        if (!p.lat || !p.lng) return;
+        const proj = state.projects.find((x) => x.id === p.projectId);
+        L.circleMarker([p.lat, p.lng], { radius: 8, fillColor: '#16a34a', color: '#ffffff', weight: 2, fillOpacity: 0.95 })
+          .bindPopup(`<b>${escapeHtml(proj ? proj.name : 'Part')}</b><br>${escapeHtml(p.operario)} (${p.horas}h)<br>${escapeHtml(p.notas || '')}`)
+          .addTo(markersLayer);
+      });
+
+      // Red: Breakdowns
+      state.maquinaria.filter((m) => m.status === 'broken').forEach((m) => {
+        L.circleMarker([m.lat || 41.75, m.lng || 2.12], { radius: 9, fillColor: '#dc2626', color: '#ffffff', weight: 2, fillOpacity: 0.95 })
+          .bindPopup(`<b>⚠️ ${escapeHtml(m.name)}</b><br>${escapeHtml(m.breakdown?.desc || '')}`)
+          .addTo(markersLayer);
+      });
+
+      // Blue: Clock-ins
+      state.shifts.forEach((s) => {
+        if (!s.lat || !s.lng) return;
+        L.circleMarker([s.lat, s.lng], { radius: 7, fillColor: '#2563eb', color: '#ffffff', weight: 2, fillOpacity: 0.9 })
+          .bindPopup(`<b>🕒 ${escapeHtml(s.operario)}</b><br>${s.date} (${s.start} - ${s.end})`)
+          .addTo(markersLayer);
+      });
+    }
+
+    function handleKmlGpxUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const xml = new DOMParser().parseFromString(ev.target.result, 'text/xml');
+          parcelLayer.clearLayers();
+          const bounds = [];
+
+          // Parse KML <coordinates>
+          const coordNodes = xml.getElementsByTagName('coordinates');
+          for (let i = 0; i < coordNodes.length; i++) {
+            const pts = coordNodes[i].textContent.trim().split(/\s+/).map((pair) => {
+              const [lng, lat] = pair.split(',').map(Number);
+              return (!isNaN(lat) && !isNaN(lng)) ? [lat, lng] : null;
+            }).filter(Boolean);
+            if (pts.length >= 3) {
+              L.polygon(pts, { color: '#b45309', fillColor: '#fbbf24', fillOpacity: 0.35, weight: 2.5 }).addTo(parcelLayer);
+              bounds.push(...pts);
+            } else if (pts.length === 2) {
+              L.polyline(pts, { color: '#b45309', weight: 3 }).addTo(parcelLayer);
+              bounds.push(...pts);
+            }
+          }
+
+          // Parse GPX <trkpt>
+          const trkpts = xml.getElementsByTagName('trkpt');
+          if (trkpts.length > 1) {
+            const pts = [];
+            for (let i = 0; i < trkpts.length; i++) {
+              const lat = parseFloat(trkpts[i].getAttribute('lat'));
+              const lng = parseFloat(trkpts[i].getAttribute('lon'));
+              if (!isNaN(lat) && !isNaN(lng)) pts.push([lat, lng]);
+            }
+            if (pts.length) {
+              L.polyline(pts, { color: '#b45309', weight: 3.5 }).addTo(parcelLayer);
+              bounds.push(...pts);
+            }
+          }
+
+          if (bounds.length) {
+            forestMap.fitBounds(bounds, { padding: [30, 30] });
+            showToast(t('toast_kml_ok'));
+          }
+        } catch (err) {
+          showToast('Error llegint KML/GPX');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function loadDemoParcel() {
+      initMap();
+      parcelLayer.clearLayers();
+      const poly = [
+        [41.7535, 2.1190],
+        [41.7542, 2.1252],
+        [41.7495, 2.1260],
+        [41.7488, 2.1198]
+      ];
+      L.polygon(poly, { color: '#b45309', fillColor: '#fbbf24', fillOpacity: 0.35, weight: 2.5 })
+        .bindPopup('<b>Parcel·la Forestal Castellterçol (14,2 ha)</b><br>Franja prevenció incendis')
+        .addTo(parcelLayer);
+      forestMap.fitBounds(poly, { padding: [35, 35] });
+      showToast(t('toast_kml_ok'));
+    }
+
+    /* ==========================================================================
+       9. MACHINERY FLEET, QR SCANNER & PRINTABLE QR LABELS
+       ========================================================================== */
+    let html5QrScanner = null;
+
+    function openQrScannerModal() {
+      document.getElementById('modal-qr-scanner').classList.remove('hidden');
+      document.getElementById('qr-sim-buttons').innerHTML = state.maquinaria.map((m) => `
+        <button type="button" onclick="onQrCodeDetected('${m.code}')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-[#14532d] hover:text-white text-xs font-extrabold text-[#0f2942] border border-slate-200">
+          ${m.code} · ${escapeHtml(m.name.split(' ')[0])}
+        </button>
+      `).join('');
+
+      try {
+        if (typeof Html5Qrcode !== 'undefined') {
+          html5QrScanner = new Html5Qrcode('qr-reader');
+          html5QrScanner.start(
+            { facingMode: 'environment' },
+            { fps: 10, qrbox: { width: 200, height: 200 } },
+            (decodedText) => onQrCodeDetected(decodedText),
+            () => {}
+          ).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    function closeQrScannerModal() {
+      if (html5QrScanner) {
+        html5QrScanner.stop().catch(() => {});
+        html5QrScanner = null;
+      }
+      closeModal('modal-qr-scanner');
+    }
+
+    function onQrCodeDetected(code) {
+      closeQrScannerModal();
+      const machine = state.maquinaria.find((m) => code.includes(m.code) || m.id === code);
+      if (!machine) return showToast(`QR: ${code}`);
+      if (machine.status === 'available') openAssignModal(machine.id);
+      else if (machine.status === 'in_use') openReturnModal(machine.id);
+      else openBreakdownModal(machine.id);
+    }
+
+    function openQrLabelModal(id) {
+      const m = state.maquinaria.find((x) => x.id === id);
+      if (!m) return;
+      document.getElementById('qr-label-code').textContent = m.code;
+      document.getElementById('qr-label-name').textContent = m.name;
+      const box = document.getElementById('qr-label-canvas');
+      box.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(box, { text: `CALSIFORESTAL:${m.code}`, width: 150, height: 150, colorDark: '#0f2942', colorLight: '#ffffff' });
+      }
+      document.getElementById('modal-qr-label').classList.remove('hidden');
+    }
+
+    function openAssignModal(id) {
+      const m = state.maquinaria.find((x) => x.id === id);
+      if (!m) return;
+      document.getElementById('assign-machine-id').value = m.id;
+      document.getElementById('assign-machine-name').textContent = `${m.name} (${m.code})`;
+      document.getElementById('assign-worker').value = currentUser;
+      document.getElementById('modal-assign').classList.remove('hidden');
+    }
+
+    function submitAssignMachine(e) {
+      e.preventDefault();
+      const m = state.maquinaria.find((x) => x.id === document.getElementById('assign-machine-id').value);
+      if (m) {
+        m.status = 'in_use';
+        m.worker = document.getElementById('assign-worker').value.trim();
+        queueCloudSync('MAQUINARIA_SORTIDA', { code: m.code, worker: m.worker });
+        saveState();
+        renderAll();
+        showToast(t('toast_saved'));
+      }
+      closeModal('modal-assign');
+    }
+
+    function openReturnModal(id) {
+      const m = state.maquinaria.find((x) => x.id === id);
+      if (!m) return;
+      document.getElementById('return-machine-id').value = m.id;
+      document.getElementById('return-machine-name').textContent = `${m.name} (${m.code})`;
+      document.getElementById('modal-return').classList.remove('hidden');
+    }
+
+    function submitReturnMachine(e) {
+      e.preventDefault();
+      const m = state.maquinaria.find((x) => x.id === document.getElementById('return-machine-id').value);
+      const addH = parseFloat(document.getElementById('return-hours').value) || 0;
+      if (m) {
+        m.status = 'available';
+        m.worker = '';
+        m.hours = +(m.hours + addH).toFixed(1);
+        queueCloudSync('MAQUINARIA_RETORN', { code: m.code, addHours: addH, totalHours: m.hours });
+        saveState();
+        renderAll();
+        showToast(t('toast_saved'));
+      }
+      closeModal('modal-return');
+    }
+
+    function openBreakdownModal(id, prefillDesc = '') {
+      const m = state.maquinaria.find((x) => x.id === id);
+      if (!m) return;
+      document.getElementById('brk-machine-id').value = m.id;
+      document.getElementById('brk-machine-name').textContent = `${m.name} (${m.code})`;
+      document.getElementById('brk-desc').value = prefillDesc;
+      document.getElementById('modal-breakdown').classList.remove('hidden');
+    }
+
+    function submitBreakdown(e) {
+      e.preventDefault();
+      const m = state.maquinaria.find((x) => x.id === document.getElementById('brk-machine-id').value);
+      if (m) {
+        m.status = 'broken';
+        m.worker = '';
+        m.breakdown = {
+          severity: document.getElementById('brk-severity').value,
+          desc: document.getElementById('brk-desc').value.trim(),
+          date: new Date().toLocaleDateString('es-ES')
+        };
+        queueCloudSync('AVARIA', { code: m.code, name: m.name, ...m.breakdown });
+        saveState();
+        renderAll();
+        showToast(t('toast_saved'));
+      }
+      closeModal('modal-breakdown');
+    }
+
+    function markRepaired(id) {
+      const m = state.maquinaria.find((x) => x.id === id);
+      if (m) {
+        m.status = 'available';
+        m.breakdown = null;
+        saveState();
+        renderAll();
+        showToast(t('toast_saved'));
+      }
+    }
+
+    function renderMaquinaria() {
+      const broken = state.maquinaria.filter((m) => m.status === 'broken');
+      const brkSec = document.getElementById('maq-breakdowns-section');
+      brkSec.classList.toggle('hidden', !broken.length);
+      document.getElementById('maq-breakdowns-list').innerHTML = broken.map((m) => `
+        <div class="bg-red-50 border border-red-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p class="font-extrabold text-sm text-red-900">${escapeHtml(m.name)} (${m.code})</p>
+            <p class="text-xs text-red-800">${escapeHtml(m.breakdown?.desc || '')}</p>
+          </div>
+          <button type="button" onclick="markRepaired('${m.id}')" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#14532d] text-white font-bold text-xs">${t('btn_repaired')}</button>
+        </div>
+      `).join('');
+
+      document.getElementById('maq-fleet-grid').innerHTML = state.maquinaria.map((m) => {
+        const pct = Math.min(100, Math.round((m.hours / m.maintInterval) * 100));
+        const due = m.hours >= m.maintInterval;
+        const badge = m.status === 'available'
+          ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800">${t('status_available')}</span>`
+          : m.status === 'in_use'
+            ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-800">${t('status_in_use')}</span>`
+            : `<span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-red-100 text-red-700">${t('status_broken')}</span>`;
+
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col justify-between gap-3">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-[11px] font-extrabold text-slate-400">${m.code}</p>
+                  <h3 class="text-sm font-extrabold text-[#0f2942]">${escapeHtml(m.name)}</h3>
+                </div>
+                ${badge}
+              </div>
+              ${m.worker ? `<p class="text-xs font-bold text-slate-600">${t('assigned_to')}: <span class="text-[#0f2942]">${escapeHtml(m.worker)}</span></p>` : ''}
+              <!-- Maintenance Bar -->
+              <div class="space-y-1">
+                <div class="flex justify-between text-[11px] font-bold">
+                  <span class="${due ? 'text-red-600 font-extrabold' : 'text-slate-500'}">${due ? t('maint_due') : t('maint_label')}</span>
+                  <span class="text-[#0f2942]">${m.hours}h / ${m.maintInterval}h</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                  <div class="h-full rounded-full ${due ? 'bg-red-600' : pct > 80 ? 'bg-amber-500' : 'bg-[#14532d]'}" style="width:${pct}%"></div>
+                </div>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+              ${m.status === 'available' ? `<button type="button" onclick="openAssignModal('${m.id}')" class="flex-1 min-h-[40px] px-2.5 rounded-xl bg-[#0f2942] text-white font-bold text-xs">${t('btn_assign')}</button>` : ''}
+              ${m.status === 'in_use' ? `<button type="button" onclick="openReturnModal('${m.id}')" class="flex-1 min-h-[40px] px-2.5 rounded-xl bg-[#14532d] text-white font-bold text-xs">${t('btn_return')}</button>` : ''}
+              ${m.status !== 'broken' ? `<button type="button" onclick="openBreakdownModal('${m.id}')" class="min-h-[40px] px-2.5 rounded-xl bg-red-50 text-red-700 border border-red-200 font-bold text-xs">${t('btn_breakdown')}</button>` : ''}
+              <button type="button" onclick="openQrLabelModal('${m.id}')" class="min-h-[40px] px-2.5 rounded-xl bg-slate-100 text-[#0f2942] border border-slate-200 font-bold text-xs">${t('btn_qr_label')}</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* ==========================================================================
+       10. WAREHOUSE STOCK & SIGNED EPI DELIVERIES
+       ========================================================================== */
+    function switchEpiSubtab(sub) {
+      document.getElementById('epi-panel-delivery').classList.toggle('hidden', sub !== 'delivery');
+      document.getElementById('epi-panel-stock').classList.toggle('hidden', sub !== 'stock');
+      document.getElementById('subtab-delivery').className = sub === 'delivery'
+        ? 'px-3.5 py-2 rounded-lg text-xs font-extrabold bg-[#14532d] text-white'
+        : 'px-3.5 py-2 rounded-lg text-xs font-extrabold text-slate-600';
+      document.getElementById('subtab-stock').className = sub === 'stock'
+        ? 'px-3.5 py-2 rounded-lg text-xs font-extrabold bg-[#14532d] text-white'
+        : 'px-3.5 py-2 rounded-lg text-xs font-extrabold text-slate-600';
+      if (sub === 'delivery') setTimeout(resizeSignatureCanvas, 40);
+    }
+
+    function adjustStock(id, delta) {
+      const item = state.stock.find((s) => s.id === id);
+      if (!item) return;
+      item.qty = Math.max(0, item.qty + delta);
+      saveState();
+      renderAll();
+    }
+
+    function renderStock() {
+      document.getElementById('stock-table-body').innerHTML = state.stock.map((s) => {
+        const low = s.qty <= s.min;
+        return `
+          <tr class="${low ? 'bg-red-50/60' : ''}">
+            <td class="p-3.5 font-bold text-[#0f2942]">
+              ${escapeHtml(s.name)}
+              ${low ? `<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700">${t('low_stock_badge')}</span>` : ''}
+            </td>
+            <td class="p-3.5 text-center font-black ${low ? 'text-red-700' : 'text-[#14532d]'}">${s.qty}</td>
+            <td class="p-3.5 text-center text-slate-500 font-semibold">${s.min}</td>
+            <td class="p-3.5 text-right">
+              <div class="inline-flex items-center gap-1">
+                <button type="button" onclick="adjustStock('${s.id}', -1)" class="w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-slate-700">-</button>
+                <button type="button" onclick="adjustStock('${s.id}', 1)" class="w-8 h-8 rounded-lg bg-[#14532d] text-white font-extrabold">+</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Signature Pad
+    let sigCanvas, sigCtx, isDrawing = false, hasSigned = false;
+    function initSignaturePad() {
+      sigCanvas = document.getElementById('signature-canvas');
+      sigCtx = sigCanvas.getContext('2d');
+      resizeSignatureCanvas();
+
+      const getPos = (e) => {
+        const rect = sigCanvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: cx - rect.left, y: cy - rect.top };
+      };
+      const start = (e) => {
+        if (e.cancelable) e.preventDefault();
+        isDrawing = true; hasSigned = true;
+        const p = getPos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y);
+      };
+      const move = (e) => {
+        if (!isDrawing) return;
+        if (e.cancelable) e.preventDefault();
+        const p = getPos(e);
+        sigCtx.lineWidth = 2.6; sigCtx.lineCap = 'round'; sigCtx.strokeStyle = '#0f2942';
+        sigCtx.lineTo(p.x, p.y); sigCtx.stroke();
+      };
+      const end = () => { isDrawing = false; };
+
+      sigCanvas.addEventListener('mousedown', start);
+      sigCanvas.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      sigCanvas.addEventListener('touchstart', start, { passive: false });
+      sigCanvas.addEventListener('touchmove', move, { passive: false });
+      sigCanvas.addEventListener('touchend', end);
+    }
+
+    function resizeSignatureCanvas() {
+      if (!sigCanvas) return;
+      const rect = sigCanvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const dpr = window.devicePixelRatio || 1;
+      sigCanvas.width = rect.width * dpr;
+      sigCanvas.height = rect.height * dpr;
+      sigCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hasSigned = false;
+    }
+
+    function clearSignaturePad() {
+      if (!sigCanvas) return;
+      sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+      hasSigned = false;
+    }
+
+    function handleSaveEpi(e) {
+      e.preventDefault();
+      if (!hasSigned) return showToast(t('toast_sig_req'));
+      const itemId = document.getElementById('epi-item').value;
+      const qty = parseInt(document.getElementById('epi-cantidad').value, 10) || 1;
+      const st = state.stock.find((s) => s.id === itemId);
+      if (st) st.qty = Math.max(0, st.qty - qty);
+
+      const delivery = {
+        id: 'e-' + Date.now(),
+        date: new Date().toLocaleDateString('es-ES'),
+        operario: document.getElementById('epi-operario').value.trim(),
+        itemId,
+        itemName: st ? st.name : 'EPI',
+        talla: document.getElementById('epi-talla').value,
+        cantidad: qty,
+        signature: sigCanvas.toDataURL('image/png')
+      };
+      state.epis.unshift(delivery);
+      queueCloudSync('ENTREGA_EPI', { operario: delivery.operario, item: delivery.itemName, qty });
+      saveState();
+      clearSignaturePad();
+      renderAll();
+      showToast(t('toast_saved'));
+    }
+
+    function renderEpis() {
+      document.getElementById('epis-list').innerHTML = state.epis.map((item) => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex items-center justify-between gap-3">
+          <div class="space-y-0.5 min-w-0">
+            <h3 class="text-sm font-extrabold text-[#0f2942] truncate">${escapeHtml(item.operario)}</h3>
+            <p class="text-xs font-bold text-[#14532d]">${escapeHtml(item.itemName)}</p>
+            <p class="text-xs text-slate-500 font-semibold">${t('lbl_talla')}: ${item.talla} • x${item.cantidad} • ${item.date}</p>
+          </div>
+          ${item.signature ? `<button type="button" onclick="openLightbox('${item.signature}', '${escapeHtml(item.operario)}')" class="shrink-0 w-24 h-14 rounded-xl border border-slate-200 bg-slate-50 p-1"><img src="${item.signature}" class="w-full h-full object-contain" /></button>` : `<span class="px-2 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-500">Demo</span>`}
+        </div>
+      `).join('');
+    }
+
+    /* ==========================================================================
+       11. MANAGEMENT: PROFITABILITY, CLIENT PDF REPORTS (jsPDF) & CSV EXPORTS
+       ========================================================================== */
+    function calcProjectStats(proj) {
+      const reps = state.partes.filter((p) => p.projectId === proj.id);
+      const hours = reps.reduce((a, p) => a + (Number(p.horas) || 0), 0);
+      const spent = +(hours * (proj.laborRate + proj.machineRate)).toFixed(2);
+      const margin = +(proj.budget - spent).toFixed(2);
+      const marginPct = proj.budget > 0 ? Math.round((margin / proj.budget) * 100) : 0;
+      const usedPct = proj.budget > 0 ? Math.min(100, Math.round((spent / proj.budget) * 100)) : 0;
+      return { reps, hours, spent, margin, marginPct, usedPct };
+    }
+
+    function renderGerencia() {
+      const totalHours = state.partes.reduce((a, p) => a + (Number(p.horas) || 0), 0);
+      const activeBrk = state.maquinaria.filter((m) => m.status === 'broken').length;
+      const lowStock = state.stock.filter((s) => s.qty <= s.min).length;
+
+      let totalBudget = 0, totalSpent = 0;
+      state.projects.forEach((proj) => {
+        const st = calcProjectStats(proj);
+        totalBudget += proj.budget;
+        totalSpent += st.spent;
+      });
+      const globalMarginPct = totalBudget > 0 ? Math.round(((totalBudget - totalSpent) / totalBudget) * 100) : 0;
+
+      document.getElementById('kpi-hours').textContent = `${totalHours} h`;
+      document.getElementById('kpi-breakdowns').textContent = activeBrk;
+      document.getElementById('kpi-low-stock').textContent = lowStock;
+      document.getElementById('kpi-pending-sync').textContent = state.pendingSync.length;
+      document.getElementById('kpi-margin').textContent = `${globalMarginPct}%`;
+
+      document.getElementById('projects-profit-list').innerHTML = state.projects.map((proj) => {
+        const st = calcProjectStats(proj);
+        const barColor = st.usedPct >= 100 ? 'bg-red-600' : st.usedPct >= 80 ? 'bg-amber-500' : 'bg-[#14532d]';
+        return `
+          <div class="rounded-2xl border border-slate-200 p-4 space-y-2.5 bg-slate-50/50">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-extrabold text-[#0f2942]">${escapeHtml(proj.name)}</h3>
+                <p class="text-xs font-semibold text-slate-500">${escapeHtml(proj.client)} • ${st.hours} h</p>
+              </div>
+              <button type="button" onclick="generateProjectPDF('${proj.id}')" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0f2942] hover:bg-[#0a1d30] text-white font-extrabold text-xs flex items-center gap-1.5">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                <span>${t('btn_gen_pdf')}</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-xs font-bold">
+              <div><span class="text-slate-400 block text-[10px] uppercase">${t('lbl_budget')}</span>${proj.budget} €</div>
+              <div><span class="text-slate-400 block text-[10px] uppercase">Cost</span>${st.spent} €</div>
+              <div class="${st.margin < 0 ? 'text-red-600' : 'text-[#14532d]'}"><span class="text-slate-400 block text-[10px] uppercase">Marge</span>${st.margin} € (${st.marginPct}%)</div>
+            </div>
+            <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+              <div class="h-full rounded-full ${barColor}" style="width:${st.usedPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openAddProjectModal() {
+      document.getElementById('modal-project').classList.remove('hidden');
+    }
+
+    function submitNewProject(e) {
+      e.preventDefault();
+      state.projects.push({
+        id: 'proj-' + Date.now(),
+        name: document.getElementById('proj-name').value.trim(),
+        client: document.getElementById('proj-client').value.trim(),
+        budget: parseFloat(document.getElementById('proj-budget').value) || 2000,
+        laborRate: parseFloat(document.getElementById('proj-labor').value) || 28,
+        machineRate: parseFloat(document.getElementById('proj-maq').value) || 14,
+        lat: 41.5463, lng: 2.1086
+      });
+      saveState();
+      e.target.reset();
+      closeModal('modal-project');
+      populateSelects();
+      renderAll();
+      showToast(t('toast_saved'));
+    }
+
+    function generateProjectPDF(projId) {
+      if (!window.jspdf || !window.jspdf.jsPDF) return showToast('jsPDF no disponible');
+      const proj = state.projects.find((p) => p.id === projId);
+      if (!proj) return;
+      const st = calcProjectStats(proj);
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+      // Header Banner
+      doc.setFillColor(15, 41, 66);
+      doc.rect(0, 0, 210, 28, 'F');
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(18);
+      doc.setFont(undefined, 'bold');
+      doc.text('CalsiForestal', 15, 13);
+      doc.setFontSize(9);
+      doc.setFont(undefined, 'normal');
+      doc.text('CALSI FORESTAL TECH, S.L. — Informe Tècnic d\'Obra', 15, 20);
+      doc.text(new Date().toLocaleDateString('es-ES'), 195, 15, { align: 'right' });
+
+      // Project Metadata
+      doc.setTextColor(15, 23, 42);
+      doc.setFontSize(14);
+      doc.setFont(undefined, 'bold');
+      doc.text(proj.name, 15, 40);
+      doc.setFontSize(10);
+      doc.setFont(undefined, 'normal');
+      doc.text(`Client: ${proj.client}`, 15, 47);
+      doc.text(`Hores totals registrades: ${st.hours} h  |  Parts: ${st.reps.length}`, 15, 53);
+
+      // Reports Table
+      let y = 65;
+      doc.setFillColor(241, 245, 249);
+      doc.rect(15, y - 5, 180, 8, 'F');
+      doc.setFont(undefined, 'bold');
+      doc.text('Data', 17, y);
+      doc.text('Operari', 52, y);
+      doc.text('Tasca', 95, y);
+      doc.text('Hores', 142, y);
+      doc.text('GPS', 160, y);
+      y += 8;
+
+      doc.setFont(undefined, 'normal');
+      st.reps.forEach((r) => {
+        if (y > 265) { doc.addPage(); y = 20; }
+        const taskLabel = I18N[currentLang].tasks[r.tareaIdx] || '';
+        doc.text(String(r.date).slice(0, 16), 17, y);
+        doc.text(String(r.operario).slice(0, 20), 52, y);
+        doc.text(String(taskLabel).slice(0, 22), 95, y);
+        doc.text(`${r.horas} h`, 142, y);
+        doc.text(`${r.lat || '-'}, ${r.lng || '-'}`, 160, y);
+        y += 6;
+        if (r.notas) {
+          doc.setFontSize(8.5);
+          doc.setTextColor(71, 85, 105);
+          doc.text(`Notes: ${r.notas.slice(0, 95)}`, 17, y);
+          doc.setFontSize(10);
+          doc.setTextColor(15, 23, 42);
+          y += 6;
+        }
+        if (r.photo && y < 225) {
+          try {
+            doc.addImage(r.photo, 'JPEG', 17, y, 48, 34);
+            y += 38;
+          } catch (e) {}
+        }
+      });
+
+      // Footer
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text('© 2026 Calsi Forestal Tech, S.L. — Document generat amb CalsiForestal Pro', 105, 288, { align: 'center' });
+
+      doc.save(`CalsiForestal_Informe_${proj.name.replace(/\s+/g, '_')}.pdf`);
+      showToast(t('toast_pdf_ok'));
+    }
+
+    function exportCSV(type) {
+      const meta = `CalsiForestal — Calsi Forestal Tech, S.L.;Export: ${new Date().toLocaleString('es-ES')}\n`;
+      let rows = [];
+      let filename = `CalsiForestal_${type}.csv`;
+
+      if (type === 'partes') {
+        rows.push(['Data', 'Operari', 'Obra', 'Tasca', 'Hores', 'GPS', 'Notes']);
+        state.partes.forEach((p) => {
+          const pr = state.projects.find((x) => x.id === p.projectId);
+          rows.push([p.date, p.operario, pr ? pr.name : '', I18N[currentLang].tasks[p.tareaIdx] || '', p.horas, `${p.lat},${p.lng}`, p.notas]);
+        });
+      } else if (type === 'fitxatges') {
+        rows.push(['Data', 'Operari', 'Inici', 'Fi', 'Minuts', 'GPS']);
+        state.shifts.forEach((s) => rows.push([s.date, s.operario, s.start, s.end, s.durationMin, `${s.lat},${s.lng}`]));
+      } else if (type === 'maquinaria') {
+        rows.push(['Codi', 'Equip', 'Estat', 'Operari', 'Hores', 'Revisio', 'Avaria']);
+        state.maquinaria.forEach((m) => rows.push([m.code, m.name, m.status, m.worker || '-', m.hours, m.maintInterval, m.breakdown ? m.breakdown.desc : '-']));
+      } else if (type === 'epis') {
+        rows.push(['Article', 'Estoc', 'Minim']);
+        state.stock.forEach((s) => rows.push([s.name, s.qty, s.min]));
+      } else {
+        rows.push(['Obra', 'Client', 'Pressupost', 'Hores', 'Cost', 'Marge']);
+        state.projects.forEach((pr) => {
+          const st = calcProjectStats(pr);
+          rows.push([pr.name, pr.client, pr.budget, st.hours, st.spent, st.margin]);
+        });
+      }
+
+      const body = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+      const blob = new Blob(['\uFEFF' + meta + body], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(t('toast_csv_ok'));
+    }
+
+    function confirmResetDemo() {
+      openConfirmModal(t('ger_reset_title'), t('ger_reset_sub'), () => {
+        state = getDefaultDemoState();
+        saveState();
+        populateSelects();
+        renderAll();
+        showToast(t('toast_saved'));
+      });
+    }
+
+    /* ==========================================================================
+       12. LANGUAGE, NAVIGATION, PWA & UTILITIES
+       ========================================================================== */
+    function setLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem('calsiforestal_lang', lang);
+      document.documentElement.lang = lang === 'cat' ? 'ca' : 'es';
+
+      document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
+        const active = btn.getAttribute('data-lang-btn') === lang;
+        btn.className = active
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-[#10b981] text-slate-950 transition-all'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-extrabold text-white/75 hover:text-white transition-all';
+      });
+
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const key = el.getAttribute('data-i18n');
+        if (I18N[lang][key]) el.textContent = I18N[lang][key];
+      });
+
+      populateSelects();
+      updateShiftUI();
+      updateSyncUI();
+      renderAll();
+    }
+
+    function populateSelects() {
+      const pSel = document.getElementById('parte-project');
+      const prevP = pSel.value;
+      pSel.innerHTML = state.projects.map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`).join('');
+      if (prevP && state.projects.some((p) => p.id === prevP)) pSel.value = prevP;
+
+      const tSel = document.getElementById('parte-tarea');
+      tSel.innerHTML = I18N[currentLang].tasks.map((lbl, idx) => `<option value="${idx}">${lbl}</option>`).join('');
+
+      const cSel = document.getElementById('parte-consumable');
+      cSel.innerHTML = `<option value="">${t('none_consumable')}</option>` +
+        state.stock.filter((s) => s.category === 'consumable').map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${s.qty})</option>`).join('');
+
+      const eSel = document.getElementById('epi-item');
+      eSel.innerHTML = state.stock.filter((s) => s.category === 'epi').map((s) => `<option value="${s.id}">${escapeHtml(s.name)} (${s.qty})</option>`).join('');
+
+      const szSel = document.getElementById('epi-talla');
+      szSel.innerHTML = I18N[currentLang].sizes.map((s) => `<option value="${s}">${s}</option>`).join('');
+
+      const svSel = document.getElementById('brk-severity');
+      svSel.innerHTML = I18N[currentLang].severities.map((s) => `<option value="${s.val}">${s.label}</option>`).join('');
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['partes', 'mapa', 'maquinaria', 'epis', 'gerencia'].forEach((v) => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+      });
+
+      document.querySelectorAll('[data-nav-desktop]').forEach((btn) => {
+        const active = btn.getAttribute('data-nav-desktop') === tab;
+        btn.className = active
+          ? 'w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm bg-[#14532d] text-white shadow-xs text-left'
+          : 'w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm text-slate-600 hover:bg-slate-100 text-left';
+      });
+
+      document.querySelectorAll('[data-nav-mobile]').forEach((btn) => {
+        const active = btn.getAttribute('data-nav-mobile') === tab;
+        btn.className = active
+          ? 'min-h-[50px] flex flex-col items-center justify-center py-1.5 rounded-xl bg-[#14532d]/10 text-[#14532d]'
+          : 'min-h-[50px] flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500';
+      });
+
+      if (tab === 'mapa') {
+        initMap();
+        refreshMapMarkers();
+        setTimeout(() => { if (forestMap) forestMap.invalidateSize(); }, 120);
+      }
+      if (tab === 'epis') setTimeout(resizeSignatureCanvas, 40);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAll() {
+      renderPartes();
+      renderShifts();
+      renderMaquinaria();
+      renderStock();
+      renderEpis();
+      renderGerencia();
+      if (forestMap) refreshMapMarkers();
+    }
+
+    function openLightbox(src, caption) {
+      document.getElementById('lightbox-img').src = src;
+      document.getElementById('lightbox-caption').textContent = caption || '';
+      document.getElementById('modal-lightbox').classList.remove('hidden');
+    }
+
+    function openLegalModal() { document.getElementById('modal-legal').classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function openConfirmModal(title, msg, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      document.getElementById('confirm-ok-btn').onclick = () => { closeModal('modal-confirm'); onConfirm(); };
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-text').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // PWA Install & Service Worker
+    let deferredInstallPrompt = null;
+    function isStandaloneMode() {
+      return window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    }
+    function updateInstallUI() {
+      const installed = isStandaloneMode();
+      document.querySelectorAll('[data-install-btn]').forEach((el) => el.classList.toggle('hidden', installed));
+      document.querySelectorAll('[data-installed-badge]').forEach((el) => {
+        el.classList.toggle('hidden', !installed);
+        el.classList.toggle('inline-flex', installed);
+      });
+    }
+    async function handleInstallClick() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+      } else {
+        document.getElementById('modal-install').classList.remove('hidden');
+      }
+    }
+    function initPWA() {
+      window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredInstallPrompt = e; updateInstallUI(); });
+      window.addEventListener('appinstalled', updateInstallUI);
+      window.addEventListener('online', () => { updateSyncUI(); triggerCloudSync(true); });
+      window.addEventListener('offline', updateSyncUI);
+      updateInstallUI();
+      try {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.protocol === 'http:')) {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        }
+      } catch (e) {}
+    }
+
+    // Bootstrap
+    window.addEventListener('DOMContentLoaded', () => {
+      mountLogoSlots();
+      loadState();
+      initSignaturePad();
+      updateUserBadges();
+      setLanguage(currentLang);
+      switchTab('partes');
+      initPWA();
+      shiftTimerInterval = setInterval(updateShiftUI, 1000);
+      window.addEventListener('resize', () => { if (currentTab === 'epis') resizeSignatureCanvas(); });
+    });
+  </script>
+</body>
+</html>
