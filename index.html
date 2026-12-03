@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CalsiForestal Pro v2.1 — Gestió Forestal | Calsi Forestal Tech, S.L.</title>
+
+  <!-- PWA & Mobile Web App Metadata (Relative paths for GitHub Pages) -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#14532d" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CalsiForestal" />
+  <link rel="icon" type="image/jpeg" href="./logo-redondo.jpg" />
+  <link rel="apple-touch-icon" href="./logo-redondo.jpg" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+
+  <!-- Supabase JS v2 -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- Leaflet (GPS Map + KML/GPX) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- QR Scanner & Generator -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'] },
+          colors: {
+            forest: { DEFAULT: '#14532d', dark: '#0f3d21', light: '#166534' },
+            navy: '#0f2942',
+            tealbrand: '#0d9488'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #f3f6f4;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+    .welcome-bg {
+      background-color: #f3f6f4;
+      background-image:
+        radial-gradient(circle at 10% 10%, rgba(20, 83, 45, 0.1) 0%, transparent 45%),
+        radial-gradient(circle at 90% 90%, rgba(13, 148, 136, 0.1) 0%, transparent 45%);
+    }
+    #signature-canvas { touch-action: none; cursor: crosshair; }
+    #forest-map { width: 100%; height: 420px; z-index: 10; }
+    @media (min-width: 768px) { #forest-map { height: 500px; } }
+    .pwa-safe-bottom { padding-bottom: max(0.35rem, env(safe-area-inset-bottom)); }
+    @keyframes fadeSlide { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+    .animate-view { animation: fadeSlide 0.18s ease-out forwards; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(220, 38, 38, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0); }
+    }
+    .voice-listening { animation: pulseRing 1.2s infinite; }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #print-zone, #print-zone * { visibility: visible !important; }
+      #print-zone {
+        position: fixed !important; inset: 0 !important;
+        background: #ffffff !important; padding: 20px !important;
+        overflow: visible !important; z-index: 9999 !important;
+      }
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- ==================== OFFLINE BANNER ==================== -->
+  <div id="offline-banner" class="hidden fixed top-0 left-0 right-0 z-[80] bg-amber-500 text-slate-950 px-4 py-2 text-center text-xs font-extrabold shadow-md flex items-center justify-center gap-2">
+    <span>📡</span>
+    <span data-i18n="offline_banner">Sense connexió · Dades desades a la cua local</span>
+  </div>
+
+  <!-- ==================== SPLIT PINUS PINEA SVG SYMBOLS ==================== -->
+  <svg aria-hidden="true" class="hidden" width="0" height="0">
+    <defs>
+      <linearGradient id="calsi-circuit" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#0284c7" />
+        <stop offset="50%" stop-color="#0d9488" />
+        <stop offset="100%" stop-color="#10b981" />
+      </linearGradient>
+      <symbol id="svg-pinus" viewBox="0 0 120 120">
+        <path d="M58.5 104 L45 104 C49.5 96 51.5 84 51.5 67 C46.5 60 37 55 25 51 L27 47 C38.5 50 47 54 52 59 L52 46 C43.5 42 34.5 39 23 38 L24 34 C35.5 35 44.5 38 52 42 L53 31 C46.5 28 39.5 26 32 25 L33 22 C41.5 23 48 25 53.5 28 L54 18 L58.5 18 Z" fill="#14532d" />
+        <path d="M58.5 13 C45 13 32.5 16 23.5 21.5 C15.5 26 11 32 12 38 C13 43.5 19.5 46.5 28 46.5 C34.5 49.5 43.5 50.5 52 48.5 L52 38 C42 39 31.5 37 25.5 33 C32.5 29 44.5 27 58.5 27 Z" fill="#166534" />
+        <path d="M58.5 11.5 C43.5 11.5 30 14.5 21 20 C15 24 13.5 29 18.5 32.5 C25.5 35.5 40 34.5 58.5 33.5 Z" fill="#14532d" />
+        <g stroke="url(#calsi-circuit)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" fill="none">
+          <path d="M61.5 104 V20" />
+          <path d="M66.5 104 V76 L76 67 H93" />
+          <path d="M61.5 62 H74 L84 52 H99" />
+          <path d="M61.5 47 H80 L91 36 H103" />
+          <path d="M61.5 33 H75 L85 23 H95" />
+          <path d="M61.5 22 H72 L79 15" />
+        </g>
+        <g fill="#ffffff" stroke="url(#calsi-circuit)" stroke-width="2.6">
+          <circle cx="61.5" cy="17" r="3.4" />
+          <circle cx="80.5" cy="14" r="3.2" />
+          <circle cx="97" cy="23" r="3.4" />
+          <circle cx="105" cy="36" r="3.5" />
+          <circle cx="101" cy="52" r="3.4" />
+          <circle cx="95" cy="67" r="3.2" />
+        </g>
+      </symbol>
+      <symbol id="svg-logo-round" viewBox="0 0 220 220">
+        <defs>
+          <path id="arc-t" d="M 32,110 A 78,78 0 1,1 188,110" />
+          <path id="arc-b" d="M 24,112 A 86,86 0 0,0 196,112" />
+        </defs>
+        <circle cx="110" cy="110" r="104" fill="#ffffff" stroke="#0f2942" stroke-width="7.5" />
+        <circle cx="110" cy="110" r="95" fill="none" stroke="#e2e8f0" stroke-width="1.8" />
+        <text font-family="Inter, sans-serif" font-size="24" font-weight="800">
+          <textPath href="#arc-t" startOffset="50%" text-anchor="middle"><tspan fill="#0f2942">Calsi</tspan><tspan fill="#14532d">Forestal</tspan></textPath>
+        </text>
+        <text font-family="Inter, sans-serif" font-size="11.2" font-weight="800" letter-spacing="1.2" fill="#0f2942">
+          <textPath href="#arc-b" startOffset="50%" text-anchor="middle">CALSI FORESTAL TECH, S.L.</textPath>
+        </text>
+        <use href="#svg-pinus" x="53" y="51" width="114" height="114" />
+      </symbol>
+      <symbol id="svg-logo-horizontal" viewBox="0 0 380 96">
+        <rect width="380" height="96" fill="#ffffff" />
+        <use href="#svg-pinus" x="4" y="4" width="88" height="88" />
+        <text x="102" y="52" font-family="Inter, sans-serif" font-size="34" font-weight="800" letter-spacing="-0.8">
+          <tspan fill="#0f2942">Calsi</tspan><tspan fill="#14532d">Forestal</tspan>
+        </text>
+        <text x="104" y="74" font-family="Inter, sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.6" fill="#0f2942">CALSI FORESTAL TECH, S.L.</text>
+      </symbol>
+    </defs>
+  </svg>
+
+  <!-- ==================== 1. WELCOME / AUTH SCREEN ==================== -->
+  <div id="welcome-screen" class="fixed inset-0 z-50 welcome-bg flex flex-col justify-between overflow-y-auto px-4 py-5">
+    <!-- Top bar -->
+    <div class="w-full max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span class="text-xs font-extrabold tracking-wider uppercase text-[#0f2942]">CalsiForestal Pro v2.1</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="handleInstallClick()" data-install-btn class="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-[#14532d] text-xs font-extrabold shadow-xs hover:bg-slate-50 flex items-center gap-1.5">
+          <span>⬇</span><span data-i18n="btn_install">Instal·lar App</span>
+        </button>
+        <span data-installed-badge class="hidden px-2.5 py-1 rounded-full bg-emerald-100 text-[#14532d] text-[11px] font-extrabold" data-i18n="badge_installed">✓ App instal·lada</span>
+        <!-- High-contrast CAT | ES -->
+        <div class="flex items-center bg-[#0f3d21] p-1 rounded-full shadow-xs">
+          <button type="button" onclick="setLang('cat')" data-lang-btn="cat" class="px-2.5 py-1 rounded-full text-xs font-extrabold transition-all">CAT</button>
+          <button type="button" onclick="setLang('es')" data-lang-btn="es" class="px-2.5 py-1 rounded-full text-xs font-extrabold transition-all">ES</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Card -->
+    <div class="w-full max-w-lg mx-auto my-auto py-4">
+      <div class="bg-white rounded-3xl border border-slate-200 shadow-xl p-5 sm:p-7 space-y-5">
+        <!-- Brand Logos -->
+        <div class="flex flex-col items-center gap-2.5 text-center">
+          <div class="w-20 h-20 rounded-full bg-white p-1 border border-slate-200 shadow-xs flex items-center justify-center overflow-hidden" data-logo-slot="round" data-logo-class="w-full h-full object-contain rounded-full"></div>
+          <div class="h-10 flex items-center justify-center bg-white" data-logo-slot="horizontal" data-logo-class="max-h-10 w-auto object-contain"></div>
+          <p class="text-xs text-slate-600 font-medium max-w-sm" data-i18n="welcome_sub">Gestió digital de brigades forestals: informes diaris, fitxatge GPS, mapa KML/GPX, QR de maquinària, estoc d'EPI i informes PDF.</p>
+        </div>
+
+        <!-- BLOCK A: ACCÉS CLIENTS (NÚVOL SUPABASE) -->
+        <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#14532d] flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span data-i18n="cloud_title">Accés Clients (Núvol)</span>
+            </span>
+            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-[#14532d]">Supabase SaaS</span>
+          </div>
+
+          <!-- 2 Main Tabs: Login & Join Brigade -->
+          <div id="auth-main-tabs" class="grid grid-cols-2 gap-1 bg-white p-1 rounded-xl border border-slate-200">
+            <button type="button" onclick="switchAuthTab('login')" data-auth-tab="login" class="py-2 rounded-lg text-xs font-extrabold transition-all" data-i18n="tab_login">Iniciar sessió</button>
+            <button type="button" onclick="switchAuthTab('join')" data-auth-tab="join" class="py-2 rounded-lg text-xs font-extrabold transition-all" data-i18n="tab_join">Unir-me Brigada</button>
+          </div>
+
+          <!-- Error / Info Banner -->
+          <div id="auth-msg" class="hidden rounded-xl px-3 py-2 text-xs font-bold"></div>
+
+          <!-- Form 1: Login -->
+          <form id="form-auth-login" onsubmit="handleCloudLogin(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_email">Correu electrònic</label>
+                <input id="login-email" type="email" required placeholder="usuari@empresa.cat" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#14532d]" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_pass">Contrasenya</label>
+                <input id="login-pass" type="password" required placeholder="••••••••" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#14532d]" />
+              </div>
+            </div>
+            <button type="submit" id="btn-login-submit" class="w-full min-h-[46px] rounded-xl bg-[#14532d] hover:bg-[#0f3d21] text-white font-extrabold text-sm shadow-sm transition-all" data-i18n="btn_login">Iniciar sessió al Núvol</button>
+          </form>
+
+          <!-- Form 2: Join Brigade (CF-XXXX) -->
+          <form id="form-auth-join" onsubmit="handleCloudJoin(event)" class="hidden space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_emp_code">Codi d'Empresa</label>
+                <input id="join-code" type="text" required placeholder="CF-XXXX" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-extrabold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[#14532d]" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_your_name">Nom i cognoms</label>
+                <input id="join-name" type="text" required placeholder="Marc Soler" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#14532d]" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_email">Correu electrònic</label>
+                <input id="join-email" type="email" required placeholder="operari@empresa.cat" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#14532d]" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_pass">Contrasenya (mín. 6)</label>
+                <input id="join-pass" type="password" minlength="6" required placeholder="••••••••" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#14532d]" />
+              </div>
+            </div>
+            <button type="submit" id="btn-join-submit" class="w-full min-h-[46px] rounded-xl bg-[#0f2942] hover:bg-slate-800 text-white font-extrabold text-sm shadow-sm transition-all" data-i18n="btn_join">Unir-me a la Brigada</button>
+          </form>
+
+          <!-- Form 3: Activate New Company (Discreet, requires Activation Key) -->
+          <form id="form-auth-activate" onsubmit="handleCloudActivate(event)" class="hidden space-y-2.5">
+            <div class="flex items-center justify-between pb-1 border-b border-slate-200">
+              <span class="text-xs font-extrabold text-[#14532d]" data-i18n="activate_title">Activar nova empresa amb clau</span>
+              <button type="button" onclick="switchAuthTab('login')" class="text-[11px] font-bold text-slate-500 hover:underline" data-i18n="btn_back">Tornar</button>
+            </div>
+            <div>
+              <label class="block text-[10px] font-extrabold uppercase text-amber-700 mb-1" data-i18n="lbl_act_key">Clau d'activació (obligatòria)</label>
+              <input id="act-key" type="text" required placeholder="CALSI-PILOT-01" class="w-full min-h-[42px] rounded-xl border-2 border-amber-300 bg-amber-50/40 px-3 text-sm font-extrabold uppercase tracking-wider focus:outline-none focus:ring-2 focus:ring-[#14532d]" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_emp_name">Nom de l'Empresa</label>
+                <input id="act-emp" type="text" required placeholder="Forestals del Vallès, S.L." class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_mgr_name">Nom del Gerent</label>
+                <input id="act-name" type="text" required placeholder="Jordi Puig" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_email">Correu electrònic</label>
+                <input id="act-email" type="email" required placeholder="gerencia@empresa.cat" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_pass">Contrasenya (mín. 6)</label>
+                <input id="act-pass" type="password" minlength="6" required placeholder="••••••••" class="w-full min-h-[42px] rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold" />
+              </div>
+            </div>
+            <button type="submit" id="btn-act-submit" class="w-full min-h-[46px] rounded-xl bg-[#14532d] hover:bg-[#0f3d21] text-white font-extrabold text-sm shadow-sm transition-all" data-i18n="btn_activate">Activar Empresa</button>
+          </form>
+
+          <!-- Discreet Activation Link -->
+          <div id="activate-link-wrap" class="text-center pt-1">
+            <button type="button" onclick="switchAuthTab('activate')" class="text-[11px] font-bold text-slate-500 hover:text-[#14532d] underline" data-i18n="link_activate">Tens una clau d'activació? Activar empresa</button>
+          </div>
+        </div>
+
+        <!-- BLOCK B: MODE DEMO COMERCIAL (100% LOCAL) -->
+        <div class="rounded-2xl border border-dashed border-slate-300 p-3.5 space-y-2.5 bg-white">
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500" data-i18n="demo_title">Mode Demo Comercial (100% local · Sense compte)</span>
+            <span class="text-[10px] font-semibold text-slate-400">Castellterçol</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" onclick="enterDemoMode('operario')" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0f2942] font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all">
+              <span>📋</span><span data-i18n="btn_demo_brigada">Demo Brigada / Operari</span>
+            </button>
+            <button type="button" onclick="openPinModal()" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-white hover:bg-emerald-50 text-[#14532d] border-2 border-[#14532d] font-extrabold text-xs flex items-center justify-center gap-1.5 transition-all">
+              <span>🔒</span><span data-i18n="btn_demo_gerencia">Demo Gerència (PIN 1234)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div class="w-full max-w-lg mx-auto text-center text-xs flex items-center justify-center gap-2">
+      <span class="font-bold text-[#0f2942]">© 2026 Calsi Forestal Tech, S.L.</span>
+      <span class="text-slate-300">•</span>
+      <button type="button" onclick="openModal('modal-legal')" class="font-bold text-[#14532d] hover:underline" data-i18n="legal_link">Avís Legal</button>
+    </div>
+  </div>
+
+  <!-- ==================== 2. ACCESS BLOCKED / SUBSCRIPTION EXPIRED SCREEN ==================== -->
+  <div id="blocked-screen" class="hidden fixed inset-0 z-[65] welcome-bg flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full p-7 text-center space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-full bg-red-50 border border-red-200 flex items-center justify-center text-3xl" id="blocked-icon">🔒</div>
+      <h2 id="blocked-title" class="text-xl font-extrabold text-[#0f2942]"></h2>
+      <p id="blocked-company" class="text-xs font-extrabold uppercase tracking-wider text-[#14532d]"></p>
+      <p id="blocked-desc" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div id="blocked-contact-btns" class="grid grid-cols-2 gap-2.5 pt-2">
+        <a href="https://wa.me/34600000000?text=Hola%20Calsi%20Forestal%20Tech,%20vull%20renovar%20la%20subscripci%C3%B3%20de%20CalsiForestal." target="_blank" rel="noopener" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#14532d] text-white font-extrabold text-xs flex items-center justify-center gap-1.5">
+          <span>💬</span><span>WhatsApp</span>
+        </a>
+        <a href="mailto:suport@calsiforestal.cat?subject=Renovaci%C3%B3%20CalsiForestal" class="min-h-[44px] py-2.5 px-3 rounded-xl bg-[#0f2942] text-white font-extrabold text-xs flex items-center justify-center gap-1.5">
+          <span>✉️</span><span>Email</span>
+        </a>
+      </div>
+      <button type="button" onclick="handleLogout()" class="w-full min-h-[44px] py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-extrabold text-xs" data-i18n="btn_logout">Tancar sessió</button>
+    </div>
+  </div>
+
+  <!-- ==================== 3. MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="hidden flex-1 flex flex-col">
+    <!-- Mobile Header -->
+    <header class="md:hidden sticky top-0 z-40 bg-white border-b border-slate-200 shadow-2xs">
+      <div class="px-3 h-16 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-9 h-9 shrink-0 rounded-full overflow-hidden bg-white border border-slate-100" data-logo-slot="round" data-logo-class="w-9 h-9 object-contain rounded-full"></div>
+          <div class="min-w-0">
+            <div class="text-sm font-extrabold leading-none truncate"><span class="text-[#0f2942]">Calsi</span><span class="text-[#14532d]">Forestal</span></div>
+            <p id="mobile-sub-badge" class="text-[10px] font-bold text-slate-500 truncate mt-0.5"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" onclick="syncOfflineQueue()" data-sync-pill class="px-2 py-1 rounded-full text-[10px] font-extrabold border flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-emerald-500" data-sync-dot></span>
+            <span data-sync-label>Sync</span>
+          </button>
+          <div class="flex items-center bg-[#0f3d21] p-0.5 rounded-full">
+            <button type="button" onclick="setLang('cat')" data-lang-btn="cat" class="px-2 py-1 rounded-full text-[10px] font-extrabold">CAT</button>
+            <button type="button" onclick="setLang('es')" data-lang-btn="es" class="px-2 py-1 rounded-full text-[10px] font-extrabold">ES</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex md:flex-col md:fixed md:inset-y-0 md:left-0 md:w-[260px] bg-white border-r border-slate-200 z-40 justify-between overflow-y-auto">
+      <div>
+        <div class="p-4 bg-white border-b border-slate-200 flex items-center justify-center">
+          <div class="h-12 flex items-center justify-center" data-logo-slot="horizontal" data-logo-class="max-h-12 w-auto object-contain"></div>
+        </div>
+
+        <div class="px-4 py-3 border-b border-slate-100 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p id="desktop-company-badge" class="text-[10px] font-extrabold uppercase tracking-wider text-[#14532d] truncate"></p>
+              <p id="desktop-user-badge" class="text-xs font-extrabold text-[#0f2942] truncate"></p>
+            </div>
+            <div class="flex items-center bg-[#0f3d21] p-0.5 rounded-full shrink-0">
+              <button type="button" onclick="setLang('cat')" data-lang-btn="cat" class="px-2 py-1 rounded-full text-[10px] font-extrabold">CAT</button>
+              <button type="button" onclick="setLang('es')" data-lang-btn="es" class="px-2 py-1 rounded-full text-[10px] font-extrabold">ES</button>
+            </div>
+          </div>
+          <button type="button" onclick="syncOfflineQueue()" data-sync-pill class="w-full px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-between border">
+            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-emerald-500" data-sync-dot></span><span data-sync-label>Sincronitzat</span></span>
+            <span>↻</span>
+          </button>
+        </div>
+
+        <nav class="p-3 space-y-1">
+          <button type="button" onclick="switchTab('informes')" data-nav="informes" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm text-left">
+            <span>📋</span><span data-i18n="nav_informes">Informes i Fitxatge</span>
+          </button>
+          <button type="button" onclick="switchTab('mapa')" data-nav="mapa" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm text-left">
+            <span>🗺️</span><span data-i18n="nav_mapa">Mapa GPS i KML</span>
+          </button>
+          <button type="button" onclick="switchTab('maquinaria')" data-nav="maquinaria" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm text-left">
+            <span>⚙️</span><span data-i18n="nav_maquinaria">Maquinària i QR</span>
+          </button>
+          <button type="button" onclick="switchTab('epis')" data-nav="epis" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm text-left">
+            <span>🦺</span><span data-i18n="nav_epis">Magatzem i EPI</span>
+          </button>
+          <button type="button" onclick="requestGerenciaTab()" data-nav="gerencia" id="nav-btn-gerencia-desktop" class="w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm text-left">
+            <span>📊</span><span data-i18n="nav_gerencia">Gerència i PDF</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="p-3.5 border-t border-slate-200 bg-slate-50/70 space-y-2">
+        <button type="button" onclick="handleInstallClick()" data-install-btn class="w-full py-2 px-3 rounded-xl bg-white border border-slate-200 text-[#14532d] font-extrabold text-xs flex items-center justify-center gap-1.5">
+          <span>⬇</span><span data-i18n="btn_install">Instal·lar App</span>
+        </button>
+        <button type="button" onclick="handleLogout()" class="w-full py-2 px-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 font-extrabold text-xs" data-i18n="btn_logout">Tancar sessió</button>
+        <p class="text-[10px] font-bold text-slate-400 text-center">© 2026 Calsi Forestal Tech, S.L.</p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="flex-1 md:ml-[260px] w-full max-w-5xl mx-auto px-3.5 sm:px-6 pt-4 pb-24 md:pb-12">
+
+      <!-- ==================== TAB 1: INFORMES DIARIS + FITXATGE GPS ==================== -->
+      <section id="view-informes" class="animate-view space-y-5">
+        <!-- Fitxatge Legal Bar -->
+        <div class="bg-[#0f2942] text-white rounded-2xl p-4 sm:p-5 shadow-md space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-300" data-i18n="shift_title">Control Horari Legal (GPS)</span>
+              <div class="flex items-center gap-2.5 mt-0.5">
+                <span id="shift-timer" class="text-2xl sm:text-3xl font-black tabular-nums">00:00:00</span>
+                <span id="shift-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white/15">Fora de jornada</span>
+              </div>
+            </div>
+            <div class="text-right text-xs text-slate-300 font-semibold">
+              <p id="shift-user-lbl"></p>
+              <p id="shift-gps-lbl" class="text-[11px] text-emerald-300">GPS: --</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="btn-clock-in" type="button" onclick="clockAction('entrada')" class="min-h-[44px] rounded-xl bg-emerald-400 hover:bg-emerald-500 text-slate-950 font-extrabold text-xs sm:text-sm" data-i18n="btn_clock_in">Entrada</button>
+            <button id="btn-clock-pause" type="button" onclick="clockAction('pausa')" disabled class="min-h-[44px] rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-40 text-slate-950 font-extrabold text-xs sm:text-sm" data-i18n="btn_clock_pause">Pausa</button>
+            <button id="btn-clock-out" type="button" onclick="clockAction('salida')" disabled class="min-h-[44px] rounded-xl bg-red-500 hover:bg-red-600 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm" data-i18n="btn_clock_out">Sortida</button>
+          </div>
+        </div>
+
+        <!-- Header + Voice Dictation -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-xl font-extrabold text-[#0f2942]" data-i18n="inf_title">Informes Diaris</h1>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="inf_sub">Dictat per veu IA, fotos comprimides i GPS</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-voice" type="button" onclick="startVoiceDictation()" class="min-h-[42px] px-3.5 rounded-xl bg-[#0d9488] hover:bg-teal-700 text-white font-extrabold text-xs flex items-center gap-1.5 shadow-xs">
+              <span>🎙️</span><span data-i18n="btn_voice">Dictar informe</span>
+            </button>
+            <button type="button" onclick="runDemoVoice()" class="min-h-[42px] px-3 rounded-xl bg-white border border-slate-300 text-[#0f2942] font-bold text-xs" data-i18n="btn_voice_demo">Provar dictat exemple</button>
+          </div>
+        </div>
+
+        <!-- Voice Feedback -->
+        <div id="voice-box" class="hidden bg-teal-50 border border-teal-200 rounded-2xl p-3.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-teal-900" data-i18n="voice_heard">Transcripció IA:</span>
+            <button type="button" onclick="document.getElementById('voice-box').classList.add('hidden')" class="text-xs font-bold text-teal-700">✕</button>
+          </div>
+          <p id="voice-text" class="text-xs sm:text-sm font-semibold text-teal-950 italic"></p>
+          <div id="voice-brk-row" class="hidden pt-1.5 border-t border-teal-200 flex items-center justify-between gap-2">
+            <span id="voice-brk-msg" class="text-xs font-extrabold text-red-700"></span>
+            <button id="voice-brk-btn" type="button" class="px-3 py-1.5 rounded-lg bg-red-600 text-white font-extrabold text-xs" data-i18n="btn_open_brk">Registrar avaria</button>
+          </div>
+        </div>
+
+        <!-- Daily Report Form -->
+        <form id="form-informe" onsubmit="handleSaveInforme(event)" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-4 sm:p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_obra">Obra / Projecte</label>
+              <select id="inf-obra" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-bold bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_tarea">Tipus de tasca</label>
+              <select id="inf-tarea" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-bold bg-white"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_horas">Hores</label>
+              <input id="inf-horas" type="number" step="0.5" min="0.5" max="24" value="8" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_fecha">Data</label>
+              <input id="inf-fecha" type="date" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1">GPS</label>
+              <button type="button" onclick="captureInformeGPS()" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-extrabold text-[#0f2942]">
+                📍 <span id="inf-gps-lbl" data-i18n="btn_gps">Capturar GPS</span>
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_notas">Notes / Observacions</label>
+            <textarea id="inf-notas" rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium"></textarea>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <label for="inf-foto" class="min-h-[42px] inline-flex items-center gap-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0f2942] font-bold text-xs cursor-pointer border border-slate-300">
+              <span>📷</span><span data-i18n="btn_photo">Afegir foto</span>
+            </label>
+            <input id="inf-foto" type="file" accept="image/*" class="hidden" onchange="handlePhotoChange(event)" />
+            <div id="inf-foto-preview-wrap" class="hidden flex items-center gap-2">
+              <img id="inf-foto-preview" src="" alt="Foto" class="w-12 h-12 rounded-xl object-cover border border-slate-300" />
+              <button type="button" onclick="clearPhoto()" class="text-xs font-bold text-red-600 hover:underline" data-i18n="btn_remove">Treure</button>
+            </div>
+          </div>
+
+          <button type="submit" class="w-full min-h-[48px] rounded-xl bg-[#14532d] hover:bg-[#0f3d21] text-white font-extrabold text-sm shadow-sm" data-i18n="btn_save_inf">Desar Informe Diari</button>
+        </form>
+
+        <!-- History -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 space-y-2.5">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500" data-i18n="inf_hist">Historial d'Informes</h2>
+            <div id="informes-list" class="space-y-2.5"></div>
+          </div>
+          <div class="space-y-2.5">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500" data-i18n="fitx_hist">Darrers Fitxatges</h2>
+            <div id="fitxatges-list" class="space-y-2"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: MAPA GPS + KML/GPX ==================== -->
+      <section id="view-mapa" class="hidden animate-view space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-xl font-extrabold text-[#0f2942]" data-i18n="map_title">Mapa GPS i Parcel·les</h1>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="map_sub">Informes (verd), avaries (vermell), fitxatges (blau) i capes KML/GPX</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <label for="kml-input" class="min-h-[42px] inline-flex items-center gap-1.5 px-3.5 rounded-xl bg-[#0f2942] text-white font-extrabold text-xs cursor-pointer">
+              <span>📂</span><span data-i18n="btn_kml">Carregar KML / GPX</span>
+            </label>
+            <input id="kml-input" type="file" accept=".kml,.gpx,.xml" class="hidden" onchange="handleKmlUpload(event)" />
+            <button type="button" onclick="loadDemoParcel()" class="min-h-[42px] px-3.5 rounded-xl bg-[#14532d] text-white font-extrabold text-xs" data-i18n="btn_parcel_demo">Parcel·la Castellterçol</button>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-2 space-y-2 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2 px-2 pt-1">
+            <div class="flex flex-wrap gap-3 text-xs font-bold text-slate-600">
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-600"></span><span data-i18n="leg_inf">Informes</span></span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-red-600"></span><span data-i18n="leg_brk">Avaries</span></span>
+              <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-blue-600"></span><span data-i18n="leg_fitx">Fitxatges</span></span>
+            </div>
+            <div class="flex gap-1 bg-slate-100 p-1 rounded-xl">
+              <button type="button" onclick="setMapBase('osm')" id="btn-map-osm" class="px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white text-[#0f2942] shadow-2xs" data-i18n="layer_map">Mapa</button>
+              <button type="button" onclick="setMapBase('sat')" id="btn-map-sat" class="px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-600" data-i18n="layer_sat">Satèl·lit</button>
+            </div>
+          </div>
+          <div id="forest-map" class="rounded-xl border border-slate-200"></div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: MAQUINÀRIA + QR + MANTENIMENT ==================== -->
+      <section id="view-maquinaria" class="hidden animate-view space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-xl font-extrabold text-[#0f2942]" data-i18n="maq_title">Maquinària i Flota QR</h1>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="maq_sub">Escàner QR, hores de revisió i avaries amb GPS</p>
+          </div>
+          <button type="button" onclick="openQrScanner()" class="min-h-[42px] px-4 rounded-xl bg-[#0f2942] text-white font-extrabold text-xs flex items-center gap-1.5">
+            <span>📷</span><span data-i18n="btn_scan_qr">Escanejar QR</span>
+          </button>
+        </div>
+        <div id="maq-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+      </section>
+
+      <!-- ==================== TAB 4: MAGATZEM I EPI ==================== -->
+      <section id="view-epis" class="hidden animate-view space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h1 class="text-xl font-extrabold text-[#0f2942]" data-i18n="epi_title">Magatzem i EPI</h1>
+            <p class="text-xs text-slate-500 font-medium" data-i18n="epi_sub">Lliurament d'EPI amb signatura tàctil i control d'estoc</p>
+          </div>
+          <div class="flex bg-white border border-slate-200 p-1 rounded-xl">
+            <button type="button" onclick="switchEpiTab('delivery')" id="tab-epi-del" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#14532d] text-white" data-i18n="sub_epi_del">Lliurament d'EPI</button>
+            <button type="button" onclick="switchEpiTab('stock')" id="tab-epi-stk" class="px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600" data-i18n="sub_epi_stk">Estoc</button>
+          </div>
+        </div>
+
+        <div id="panel-epi-delivery" class="space-y-4">
+          <form id="form-epi" onsubmit="handleSaveEpi(event)" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_operario">Operari</label>
+                <input id="epi-operario" type="text" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_epi_item">Equip (descompta estoc)</label>
+                <select id="epi-item" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-bold bg-white"></select>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_talla">Talla</label>
+                <select id="epi-talla" class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-bold bg-white">
+                  <option>Única</option><option>S</option><option>M</option><option>L</option><option>XL</option><option>40</option><option>41</option><option>42</option><option>43</option><option>44</option><option>45</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_qty">Quantitat</label>
+                <input id="epi-qty" type="number" min="1" max="20" value="1" required class="w-full min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+              </div>
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-extrabold uppercase text-slate-500" data-i18n="lbl_sig">Signatura de l'operari</label>
+                <button type="button" onclick="clearSig()" class="text-xs font-bold text-[#0d9488] hover:underline" data-i18n="btn_clear_sig">Netejar</button>
+              </div>
+              <div class="rounded-xl border-2 border-dashed border-slate-300 bg-white overflow-hidden">
+                <canvas id="signature-canvas" class="w-full h-36 block"></canvas>
+              </div>
+            </div>
+            <button type="submit" class="w-full min-h-[46px] rounded-xl bg-[#0f2942] text-white font-extrabold text-sm" data-i18n="btn_save_epi">Registrar Lliurament d'EPI</button>
+          </form>
+          <div id="epi-entregas-list" class="space-y-2.5"></div>
+        </div>
+
+        <div id="panel-epi-stock" class="hidden bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-extrabold uppercase text-slate-500">
+                <tr>
+                  <th class="p-3" data-i18n="col_art">Article</th>
+                  <th class="p-3 text-center" data-i18n="col_stk">Estoc</th>
+                  <th class="p-3 text-center" data-i18n="col_min">Mínim</th>
+                  <th class="p-3 text-right" data-i18n="col_add">Reposar</th>
+                </tr>
+              </thead>
+              <tbody id="stock-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: PANELL DE GERÈNCIA ==================== -->
+      <section id="view-gerencia" class="hidden animate-view space-y-5">
+        <!-- Trial Banner (only when empresa.estado === 'prueba') -->
+        <div id="trial-banner" class="hidden rounded-2xl bg-amber-50 border border-amber-300 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-amber-900">
+          <span id="trial-banner-text"></span>
+          <a href="https://wa.me/34600000000?text=Hola,%20vull%20activar%20el%20pla%20complet%20de%20CalsiForestal." target="_blank" rel="noopener" class="px-3 py-1.5 rounded-lg bg-[#14532d] text-white text-[11px]" data-i18n="btn_upgrade">Activar pla complet</a>
+        </div>
+
+        <!-- Header + Invitation Code Card -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 flex items-center justify-between gap-3 shadow-xs">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-full bg-white border border-slate-100 shrink-0" data-logo-slot="round" data-logo-class="w-12 h-12 object-contain rounded-full"></div>
+              <div>
+                <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-[#14532d]" data-i18n="ger_badge">Panell de Gerència</span>
+                <h1 id="ger-company-name" class="text-lg font-extrabold text-[#0f2942] leading-tight"></h1>
+              </div>
+            </div>
+            <button type="button" onclick="seedSampleDataForCompany()" id="btn-seed-cloud" class="hidden px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-[#0f2942] font-extrabold text-xs" data-i18n="btn_seed">+ Dades exemple</button>
+          </div>
+
+          <!-- Invitation Code Card with Rotate -->
+          <div class="bg-[#14532d] text-white rounded-2xl p-4 shadow-sm flex flex-col justify-between gap-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-emerald-200" data-i18n="invite_title">Codi d'Invitació Brigada</span>
+              <span id="ger-invite-code" class="text-lg font-black tracking-widest bg-white/15 px-3 py-0.5 rounded-lg">CF-DEMO</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <button type="button" onclick="copyInviteCode()" class="flex-1 min-h-[36px] px-2.5 rounded-lg bg-white text-[#14532d] font-extrabold text-xs" data-i18n="btn_copy_code">Copiar codi</button>
+              <button type="button" onclick="shareInviteWhatsApp()" class="flex-1 min-h-[36px] px-2.5 rounded-lg bg-emerald-500 text-slate-950 font-extrabold text-xs" data-i18n="btn_whatsapp">WhatsApp</button>
+              <button type="button" onclick="confirmRotateCode()" id="btn-rotate-code" class="min-h-[36px] px-2.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-extrabold text-xs" data-i18n="btn_rotate">↻ Rotar codi</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5"><p class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="kpi_hours">Hores Totals</p><p id="kpi-hours" class="text-2xl font-black text-[#0f2942] mt-1">0 h</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5"><p class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="kpi_brk">Avaries Actives</p><p id="kpi-brk" class="text-2xl font-black text-red-600 mt-1">0</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5"><p class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="kpi_stk">Estoc Baix</p><p id="kpi-stk" class="text-2xl font-black text-amber-600 mt-1">0</p></div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5"><p class="text-[10px] font-extrabold uppercase text-slate-400" data-i18n="kpi_queue">Cua Offline</p><p id="kpi-queue" class="text-2xl font-black text-[#0d9488] mt-1">0</p></div>
+        </div>
+
+        <!-- Equip / Plantilla (Alta / Baixa Operaris) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3 shadow-xs">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0f2942]" data-i18n="team_title">Equip / Plantilla</h2>
+          <div id="team-list" class="divide-y divide-slate-100"></div>
+        </div>
+
+        <!-- Obras & Rentabilidad + PDF -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0f2942]" data-i18n="obras_title">Obres, Rendibilitat i Informes PDF</h2>
+            <div class="flex gap-2">
+              <button type="button" onclick="openModal('modal-new-obra')" class="px-3 py-2 rounded-xl bg-[#14532d] text-white font-extrabold text-xs" data-i18n="btn_new_obra">+ Nova Obra</button>
+              <button type="button" onclick="openModal('modal-new-maq')" class="px-3 py-2 rounded-xl bg-[#0f2942] text-white font-extrabold text-xs" data-i18n="btn_new_maq">+ Nova Màquina</button>
+            </div>
+          </div>
+          <div id="obras-list" class="space-y-3"></div>
+        </div>
+
+        <!-- CSV Exports -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3 shadow-xs">
+          <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0f2942]" data-i18n="csv_title">Exportació CSV / Excel</h2>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button type="button" onclick="exportCSV('informes')" class="min-h-[42px] rounded-xl bg-[#14532d] text-white font-bold text-xs" data-i18n="btn_csv_inf">CSV Informes</button>
+            <button type="button" onclick="exportCSV('fitxatges')" class="min-h-[42px] rounded-xl bg-[#0f2942] text-white font-bold text-xs" data-i18n="btn_csv_fitx">CSV Fitxatges</button>
+            <button type="button" onclick="exportCSV('maquinaria')" class="min-h-[42px] rounded-xl bg-slate-800 text-white font-bold text-xs" data-i18n="btn_csv_maq">CSV Maquinària</button>
+            <button type="button" onclick="exportCSV('epis')" class="min-h-[42px] rounded-xl bg-[#0d9488] text-white font-bold text-xs" data-i18n="btn_csv_epi">CSV EPI / Estoc</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 px-1 pt-1 pwa-safe-bottom">
+      <div class="grid grid-cols-5 gap-0.5">
+        <button type="button" onclick="switchTab('informes')" data-nav-m="informes" class="min-h-[50px] flex flex-col items-center justify-center rounded-xl"><span class="text-base">📋</span><span class="text-[10px] font-extrabold" data-i18n="nav_s_inf">Informes</span></button>
+        <button type="button" onclick="switchTab('mapa')" data-nav-m="mapa" class="min-h-[50px] flex flex-col items-center justify-center rounded-xl"><span class="text-base">🗺️</span><span class="text-[10px] font-extrabold" data-i18n="nav_s_map">Mapa</span></button>
+        <button type="button" onclick="switchTab('maquinaria')" data-nav-m="maquinaria" class="min-h-[50px] flex flex-col items-center justify-center rounded-xl"><span class="text-base">⚙️</span><span class="text-[10px] font-extrabold" data-i18n="nav_s_maq">Flota</span></button>
+        <button type="button" onclick="switchTab('epis')" data-nav-m="epis" class="min-h-[50px] flex flex-col items-center justify-center rounded-xl"><span class="text-base">🦺</span><span class="text-[10px] font-extrabold" data-i18n="nav_s_epi">EPI</span></button>
+        <button type="button" onclick="requestGerenciaTab()" data-nav-m="gerencia" class="min-h-[50px] flex flex-col items-center justify-center rounded-xl"><span class="text-base">📊</span><span class="text-[10px] font-extrabold" data-i18n="nav_s_ger">Gerència</span></button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+
+  <!-- PIN Modal (Demo Gerència) -->
+  <div id="modal-pin" class="hidden fixed inset-0 z-[70] bg-slate-900/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl w-full max-w-xs p-6 text-center space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-[#0f2942]" data-i18n="pin_title">PIN Demo Gerència</h3>
+        <button type="button" onclick="closeModal('modal-pin')" class="w-8 h-8 rounded-full bg-slate-100 font-bold">✕</button>
+      </div>
+      <div id="pin-dots" class="flex justify-center gap-3 py-1">
+        <span class="w-4 h-4 rounded-full border-2 border-[#0f2942]"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-[#0f2942]"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-[#0f2942]"></span>
+        <span class="w-4 h-4 rounded-full border-2 border-[#0f2942]"></span>
+      </div>
+      <p id="pin-err" class="hidden text-xs font-extrabold text-red-600" data-i18n="pin_err">PIN incorrecte</p>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="pressPin('1')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">1</button>
+        <button type="button" onclick="pressPin('2')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">2</button>
+        <button type="button" onclick="pressPin('3')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">3</button>
+        <button type="button" onclick="pressPin('4')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">4</button>
+        <button type="button" onclick="pressPin('5')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">5</button>
+        <button type="button" onclick="pressPin('6')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">6</button>
+        <button type="button" onclick="pressPin('7')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">7</button>
+        <button type="button" onclick="pressPin('8')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">8</button>
+        <button type="button" onclick="pressPin('9')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">9</button>
+        <button type="button" onclick="pinBuf='';renderPinDots()" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-xs text-slate-500">C</button>
+        <button type="button" onclick="pressPin('0')" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold text-lg">0</button>
+        <button type="button" onclick="pinBuf=pinBuf.slice(0,-1);renderPinDots()" class="min-h-[46px] rounded-xl bg-slate-100 font-extrabold">⌫</button>
+      </div>
+      <p class="text-[11px] font-semibold text-slate-400">PIN Demo: 1234</p>
+    </div>
+  </div>
+
+  <!-- QR Scanner Modal -->
+  <div id="modal-qr-scan" class="hidden fixed inset-0 z-[60] bg-slate-900/75 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="bg-[#0f2942] text-white p-4 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold" data-i18n="qr_scan_title">Escàner QR de Maquinària</h3>
+        <button type="button" onclick="closeQrScanner()" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-900 min-h-[200px]"></div>
+        <div class="border-t border-slate-200 pt-2.5 space-y-2">
+          <p class="text-[11px] font-extrabold uppercase text-slate-500" data-i18n="qr_sim">Simular lectura QR:</p>
+          <div id="qr-sim-btns" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Label / Printable PDF Modal -->
+  <div id="modal-print" class="hidden fixed inset-0 z-[60] bg-slate-900/70 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="p-3.5 border-b border-slate-200 flex items-center justify-between">
+        <h3 id="print-modal-title" class="text-sm font-extrabold text-[#0f2942]">Vista prèvia</h3>
+        <div class="flex gap-2">
+          <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-[#14532d] text-white font-extrabold text-xs" data-i18n="btn_print">Imprimir / PDF</button>
+          <button type="button" onclick="closeModal('modal-print')" class="px-3 py-2 rounded-xl bg-slate-100 font-bold text-xs">✕</button>
+        </div>
+      </div>
+      <div id="print-zone" class="p-5 overflow-y-auto bg-white"></div>
+    </div>
+  </div>
+
+  <!-- Breakdown Modal -->
+  <div id="modal-brk" class="hidden fixed inset-0 z-[60] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-3.5 shadow-xl">
+      <h3 class="text-base font-extrabold text-red-700" data-i18n="brk_title">Registrar Avaria</h3>
+      <p id="brk-maq-name" class="text-xs font-extrabold text-[#0f2942]"></p>
+      <form onsubmit="submitBreakdown(event)" class="space-y-3">
+        <input id="brk-maq-id" type="hidden" />
+        <div>
+          <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_grav">Gravetat</label>
+          <select id="brk-grav" class="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm font-bold bg-white"></select>
+        </div>
+        <div>
+          <label class="block text-[11px] font-extrabold uppercase text-slate-500 mb-1" data-i18n="lbl_desc">Descripció</label>
+          <textarea id="brk-desc" rows="3" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"></textarea>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-brk')" class="px-4 py-2 rounded-xl bg-slate-100 font-bold text-xs" data-i18n="btn_cancel">Cancel·lar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-red-600 text-white font-extrabold text-xs" data-i18n="btn_confirm">Confirmar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Obra Modal -->
+  <div id="modal-new-obra" class="hidden fixed inset-0 z-[60] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-3.5 shadow-xl">
+      <h3 class="text-base font-extrabold text-[#0f2942]" data-i18n="btn_new_obra">+ Nova Obra</h3>
+      <form onsubmit="submitNewObra(event)" class="space-y-3">
+        <input id="obra-nom" type="text" required placeholder="Nom de l'obra" class="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+        <input id="obra-cli" type="text" required placeholder="Client / Ajuntament" class="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+        <div class="grid grid-cols-2 gap-2.5">
+          <input id="obra-pres" type="number" min="100" value="3500" required placeholder="Pressupost €" class="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+          <input id="obra-cost" type="number" min="10" value="32" required placeholder="Cost €/h" class="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+        </div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-new-obra')" class="px-4 py-2 rounded-xl bg-slate-100 font-bold text-xs" data-i18n="btn_cancel">Cancel·lar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#14532d] text-white font-extrabold text-xs" data-i18n="btn_save">Desar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- New Machine Modal -->
+  <div id="modal-new-maq" class="hidden fixed inset-0 z-[60] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-3.5 shadow-xl">
+      <h3 class="text-base font-extrabold text-[#0f2942]" data-i18n="btn_new_maq">+ Nova Màquina</h3>
+      <form onsubmit="submitNewMaq(event)" class="space-y-3">
+        <input id="maq-codi" type="text" required placeholder="Codi QR (ex: MOT-05)" class="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm font-bold uppercase" />
+        <input id="maq-nom" type="text" required placeholder="Model (ex: Stihl MS 261)" class="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+        <input id="maq-rev" type="number" min="10" value="50" required placeholder="Hores revisió" class="w-full min-h-[42px] rounded-xl border border-slate-300 px-3 text-sm font-bold" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-new-maq')" class="px-4 py-2 rounded-xl bg-slate-100 font-bold text-xs" data-i18n="btn_cancel">Cancel·lar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-[#14532d] text-white font-extrabold text-xs" data-i18n="btn_save">Desar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Confirm Modal (replaces confirm()) -->
+  <div id="modal-confirm" class="hidden fixed inset-0 z-[75] bg-slate-900/65 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-sm p-5 space-y-4 shadow-2xl">
+      <h3 id="confirm-title" class="text-base font-extrabold text-[#0f2942]"></h3>
+      <p id="confirm-msg" class="text-xs sm:text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeModal('modal-confirm')" class="px-4 py-2 rounded-xl bg-slate-100 font-bold text-xs" data-i18n="btn_cancel">Cancel·lar</button>
+        <button id="confirm-ok" type="button" class="px-4 py-2 rounded-xl bg-red-600 text-white font-extrabold text-xs" data-i18n="btn_confirm">Confirmar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PWA Install Guide Modal -->
+  <div id="modal-install" class="hidden fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+      <div class="bg-[#14532d] text-white p-4 flex items-center justify-between">
+        <h3 class="text-sm font-extrabold" data-i18n="inst_title">Instal·lar CalsiForestal</h3>
+        <button type="button" onclick="closeModal('modal-install')" class="w-8 h-8 rounded-full bg-white/15 font-bold">✕</button>
+      </div>
+      <div class="p-5 space-y-3 text-xs text-slate-700">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><b class="text-[#0f2942]">Android (Chrome):</b> <span data-i18n="inst_and">Menú (⋮) → «Instal·lar aplicació» o «Afegir a pantalla d'inici».</span></div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><b class="text-[#0f2942]">iPhone / iPad (Safari):</b> <span data-i18n="inst_ios">Botó Compartir → «Afegir a la pantalla d'inici».</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal Modal -->
+  <div id="modal-legal" class="hidden fixed inset-0 z-[70] bg-slate-900/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md p-5 space-y-3 shadow-2xl">
+      <h3 class="text-base font-extrabold text-[#0f2942]" data-i18n="legal_link">Avís Legal</h3>
+      <p class="text-xs text-slate-600 leading-relaxed" data-i18n="legal_txt">CalsiForestal Pro és propietat de Calsi Forestal Tech, S.L. Plataforma SaaS per a la gestió digital de brigades forestals. Les dades es protegeixen mitjançant aïllament multi-empresa a la UE.</p>
+      <div class="text-right"><button type="button" onclick="closeModal('modal-legal')" class="px-4 py-2 rounded-xl bg-[#0f2942] text-white font-bold text-xs" data-i18n="btn_close">Tancar</button></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed top-20 md:top-5 right-4 z-[90] max-w-xs bg-[#0f2942] text-white px-4 py-3 rounded-xl shadow-xl text-xs font-bold flex items-center gap-2">
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- ==================== JAVASCRIPT ==================== -->
+  <script>
+    /* ---------- 1. SUPABASE INIT (TOLERANT) ---------- */
+    const SUPABASE_URL = 'https://ihcvszihyurkflwvqebi.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable__WOiCAWz4fk-6joUphkoFw_qr_NeXSY';
+    let sb = null;
+    try {
+      if (window.supabase && window.supabase.createClient) {
+        sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (e) { sb = null; }
+
+    /* ---------- 2. I18N (NORMATIVE CATALAN & SPANISH) ---------- */
+    const I18N = {
+      cat: {
+        offline_banner: "Sense connexió · Dades desades a la cua local",
+        btn_install: "Instal·lar App", badge_installed: "✓ App instal·lada",
+        welcome_sub: "Gestió digital de brigades forestals: informes diaris, fitxatge GPS, mapa KML/GPX, QR de maquinària, estoc d'EPI i informes PDF.",
+        cloud_title: "Accés Clients (Núvol)", tab_login: "Iniciar sessió", tab_join: "Unir-me Brigada",
+        lbl_email: "Correu electrònic", lbl_pass: "Contrasenya", btn_login: "Iniciar sessió al Núvol",
+        lbl_emp_code: "Codi d'Empresa", lbl_your_name: "Nom i cognoms", btn_join: "Unir-me a la Brigada",
+        activate_title: "Activar nova empresa amb clau", btn_back: "Tornar",
+        lbl_act_key: "Clau d'activació (obligatòria)", lbl_emp_name: "Nom de l'Empresa", lbl_mgr_name: "Nom del Gerent",
+        btn_activate: "Activar Empresa", link_activate: "Tens una clau d'activació? Activar empresa",
+        demo_title: "Mode Demo Comercial (100% local · Sense compte)",
+        btn_demo_brigada: "Demo Brigada / Operari", btn_demo_gerencia: "Demo Gerència (PIN 1234)",
+        legal_link: "Avís Legal", btn_logout: "Tancar sessió",
+        nav_informes: "Informes i Fitxatge", nav_mapa: "Mapa GPS i KML", nav_maquinaria: "Maquinària i QR",
+        nav_epis: "Magatzem i EPI", nav_gerencia: "Gerència i PDF",
+        nav_s_inf: "Informes", nav_s_map: "Mapa", nav_s_maq: "Flota", nav_s_epi: "EPI", nav_s_ger: "Gerència",
+        shift_title: "Control Horari Legal (GPS)", btn_clock_in: "Entrada", btn_clock_pause: "Pausa", btn_clock_out: "Sortida",
+        shift_idle: "Fora de jornada", shift_on: "En jornada", shift_pause: "En pausa",
+        inf_title: "Informes Diaris", inf_sub: "Dictat per veu IA, fotos comprimides i GPS",
+        btn_voice: "Dictar informe", btn_voice_demo: "Provar dictat exemple", voice_heard: "Transcripció IA:",
+        btn_open_brk: "Registrar avaria", lbl_obra: "Obra / Projecte", lbl_tarea: "Tipus de tasca",
+        lbl_horas: "Hores", lbl_fecha: "Data", btn_gps: "Capturar GPS", lbl_notas: "Notes / Observacions",
+        btn_photo: "Afegir foto", btn_remove: "Treure", btn_save_inf: "Desar Informe Diari",
+        inf_hist: "Historial d'Informes", fitx_hist: "Darrers Fitxatges",
+        map_title: "Mapa GPS i Parcel·les", map_sub: "Informes (verd), avaries (vermell), fitxatges (blau) i capes KML/GPX",
+        btn_kml: "Carregar KML / GPX", btn_parcel_demo: "Parcel·la Castellterçol",
+        leg_inf: "Informes", leg_brk: "Avaries", leg_fitx: "Fitxatges", layer_map: "Mapa", layer_sat: "Satèl·lit",
+        maq_title: "Maquinària i Flota QR", maq_sub: "Escàner QR, hores de revisió i avaries amb GPS", btn_scan_qr: "Escanejar QR",
+        epi_title: "Magatzem i EPI", epi_sub: "Lliurament d'EPI amb signatura tàctil i control d'estoc",
+        sub_epi_del: "Lliurament d'EPI", sub_epi_stk: "Estoc", lbl_operario: "Operari", lbl_epi_item: "Equip (descompta estoc)",
+        lbl_talla: "Talla", lbl_qty: "Quantitat", lbl_sig: "Signatura de l'operari", btn_clear_sig: "Netejar",
+        btn_save_epi: "Registrar Lliurament d'EPI", col_art: "Article", col_stk: "Estoc", col_min: "Mínim", col_add: "Reposar",
+        ger_badge: "Panell de Gerència", btn_seed: "+ Dades exemple", btn_upgrade: "Activar pla complet",
+        invite_title: "Codi d'Invitació Brigada", btn_copy_code: "Copiar codi", btn_whatsapp: "WhatsApp", btn_rotate: "↻ Rotar codi",
+        kpi_hours: "Hores Totals", kpi_brk: "Avaries Actives", kpi_stk: "Estoc Baix", kpi_queue: "Cua Offline",
+        team_title: "Equip / Plantilla", obras_title: "Obres, Rendibilitat i Informes PDF",
+        btn_new_obra: "+ Nova Obra", btn_new_maq: "+ Nova Màquina", btn_pdf: "Informe PDF A4",
+        csv_title: "Exportació CSV / Excel", btn_csv_inf: "CSV Informes", btn_csv_fitx: "CSV Fitxatges",
+        btn_csv_maq: "CSV Maquinària", btn_csv_epi: "CSV EPI / Estoc",
+        pin_title: "PIN Demo Gerència", pin_err: "PIN incorrecte", qr_scan_title: "Escàner QR de Maquinària",
+        qr_sim: "Simular lectura QR:", btn_print: "Imprimir / PDF", brk_title: "Registrar Avaria",
+        lbl_grav: "Gravetat", lbl_desc: "Descripció", btn_cancel: "Cancel·lar", btn_confirm: "Confirmar",
+        btn_save: "Desar", btn_close: "Tancar", inst_title: "Instal·lar CalsiForestal",
+        inst_and: "Menú (⋮) → «Instal·lar aplicació» o «Afegir a pantalla d'inici».",
+        inst_ios: "Botó Compartir → «Afegir a la pantalla d'inici».",
+        legal_txt: "CalsiForestal Pro és propietat de Calsi Forestal Tech, S.L. Plataforma SaaS per a la gestió digital de brigades forestals.",
+        tasks: ["Estassada / Desbrossament", "Franja de seguretat", "Tala i poda", "Retirada de biomassa"],
+        gravs: [{ v: 'leve', l: 'Lleu' }, { v: 'media', l: 'Mitjana' }, { v: 'grave', l: 'Greu' }],
+        st_disp: "Disponible", st_uso: "En ús", st_av: "Avaria",
+        btn_agafar: "Agafar", btn_retorn: "Retorn", btn_avaria: "Avaria", btn_resoldre: "Resoldre", btn_qr: "QR",
+        actiu: "Actiu", baixa: "Baixa", btn_baixa: "Donar de baixa", btn_reactivar: "Reactivar",
+        revoked_t: "Accés revocat", revoked_d: "Accés revocat per la gerència de la teva empresa. Contacta amb el teu responsable.",
+        expired_t: "Subscripció caducada / compte suspès", expired_d: "El període actiu de l'empresa ha finalitzat o el compte està suspès. Contacta amb Calsi Forestal Tech, S.L. per reactivar-lo.",
+        trial_msg: (d) => `⏳ Període de prova: ${d} dies restants`,
+        toast_saved: "Desat correctament", toast_copied: "Codi copiat", toast_sig: "Cal signar abans de desar",
+        toast_csv: "Fitxer CSV descarregat", toast_kml: "Capa KML/GPX carregada", toast_sync: "Cua sincronitzada"
+      },
+      es: {
+        offline_banner: "Sin conexión · Datos guardados en cola local",
+        btn_install: "Instalar App", badge_installed: "✓ App instalada",
+        welcome_sub: "Gestión digital de brigadas forestales: partes diarios, fichaje GPS, mapa KML/GPX, QR de maquinaria, stock de EPIs e informes PDF.",
+        cloud_title: "Acceso Clientes (Nube)", tab_login: "Iniciar sesión", tab_join: "Unirme Brigada",
+        lbl_email: "Correo electrónico", lbl_pass: "Contraseña", btn_login: "Iniciar sesión en la Nube",
+        lbl_emp_code: "Código de Empresa", lbl_your_name: "Nombre y apellidos", btn_join: "Unirme a la Brigada",
+        activate_title: "Activar nueva empresa con clave", btn_back: "Volver",
+        lbl_act_key: "Clave de activación (obligatoria)", lbl_emp_name: "Nombre de la Empresa", lbl_mgr_name: "Nombre del Gerente",
+        btn_activate: "Activar Empresa", link_activate: "¿Tienes una clave de activación? Activar empresa",
+        demo_title: "Modo Demo Comercial (100% local · Sin cuenta)",
+        btn_demo_brigada: "Demo Brigada / Operario", btn_demo_gerencia: "Demo Gerencia (PIN 1234)",
+        legal_link: "Aviso Legal", btn_logout: "Cerrar sesión",
+        nav_informes: "Partes y Fichaje", nav_mapa: "Mapa GPS y KML", nav_maquinaria: "Maquinaria y QR",
+        nav_epis: "Almacén y EPIs", nav_gerencia: "Gerencia y PDF",
+        nav_s_inf: "Partes", nav_s_map: "Mapa", nav_s_maq: "Flota", nav_s_epi: "EPIs", nav_s_ger: "Gerencia",
+        shift_title: "Control Horario Legal (GPS)", btn_clock_in: "Entrada", btn_clock_pause: "Pausa", btn_clock_out: "Salida",
+        shift_idle: "Fuera de jornada", shift_on: "En jornada", shift_pause: "En pausa",
+        inf_title: "Partes Diarios", inf_sub: "Dictado por voz IA, fotos comprimidas y GPS",
+        btn_voice: "Dictar parte", btn_voice_demo: "Probar dictado ejemplo", voice_heard: "Transcripción IA:",
+        btn_open_brk: "Registrar avería", lbl_obra: "Obra / Proyecto", lbl_tarea: "Tipo de tarea",
+        lbl_horas: "Horas", lbl_fecha: "Fecha", btn_gps: "Capturar GPS", lbl_notas: "Notas / Observaciones",
+        btn_photo: "Añadir foto", btn_remove: "Quitar", btn_save_inf: "Guardar Parte Diario",
+        inf_hist: "Historial de Partes", fitx_hist: "Últimos Fichajes",
+        map_title: "Mapa GPS y Parcelas", map_sub: "Partes (verde), averías (rojo), fichajes (azul) y capas KML/GPX",
+        btn_kml: "Cargar KML / GPX", btn_parcel_demo: "Parcela Castellterçol",
+        leg_inf: "Partes", leg_brk: "Averías", leg_fitx: "Fichajes", layer_map: "Mapa", layer_sat: "Satélite",
+        maq_title: "Maquinaria y Flota QR", maq_sub: "Escáner QR, horas de revisión y averías con GPS", btn_scan_qr: "Escanear QR",
+        epi_title: "Almacén y EPIs", epi_sub: "Entrega de EPIs con firma táctil y control de stock",
+        sub_epi_del: "Entrega de EPIs", sub_epi_stk: "Stock", lbl_operario: "Operario", lbl_epi_item: "Equipo (descuenta stock)",
+        lbl_talla: "Talla", lbl_qty: "Cantidad", lbl_sig: "Firma del operario", btn_clear_sig: "Limpiar",
+        btn_save_epi: "Registrar Entrega de EPI", col_art: "Artículo", col_stk: "Stock", col_min: "Mínimo", col_add: "Reponer",
+        ger_badge: "Panel de Gerencia", btn_seed: "+ Datos ejemplo", btn_upgrade: "Activar plan completo",
+        invite_title: "Código de Invitación Brigada", btn_copy_code: "Copiar código", btn_whatsapp: "WhatsApp", btn_rotate: "↻ Rotar código",
+        kpi_hours: "Horas Totales", kpi_brk: "Averías Activas", kpi_stk: "Stock Bajo", kpi_queue: "Cola Offline",
+        team_title: "Equipo / Plantilla", obras_title: "Obras, Rentabilidad e Informes PDF",
+        btn_new_obra: "+ Nueva Obra", btn_new_maq: "+ Nueva Máquina", btn_pdf: "Informe PDF A4",
+        csv_title: "Exportación CSV / Excel", btn_csv_inf: "CSV Partes", btn_csv_fitx: "CSV Fichajes",
+        btn_csv_maq: "CSV Maquinaria", btn_csv_epi: "CSV EPIs / Stock",
+        pin_title: "PIN Demo Gerencia", pin_err: "PIN incorrecto", qr_scan_title: "Escáner QR de Maquinaria",
+        qr_sim: "Simular lectura QR:", btn_print: "Imprimir / PDF", brk_title: "Registrar Avería",
+        lbl_grav: "Gravedad", lbl_desc: "Descripción", btn_cancel: "Cancelar", btn_confirm: "Confirmar",
+        btn_save: "Guardar", btn_close: "Cerrar", inst_title: "Instalar CalsiForestal",
+        inst_and: "Menú (⋮) → «Instalar aplicación» o «Añadir a pantalla de inicio».",
+        inst_ios: "Botón Compartir → «Añadir a la pantalla de inicio».",
+        legal_txt: "CalsiForestal Pro es propiedad de Calsi Forestal Tech, S.L. Plataforma SaaS para la gestión digital de brigadas forestales.",
+        tasks: ["Desbroce", "Franja de seguridad", "Tala y poda", "Retirada de biomasa"],
+        gravs: [{ v: 'leve', l: 'Leve' }, { v: 'media', l: 'Media' }, { v: 'grave', l: 'Grave' }],
+        st_disp: "Disponible", st_uso: "En uso", st_av: "Avería",
+        btn_agafar: "Coger", btn_retorn: "Devolver", btn_avaria: "Avería", btn_resoldre: "Resolver", btn_qr: "QR",
+        actiu: "Activo", baixa: "Baja", btn_baixa: "Dar de baja", btn_reactivar: "Reactivar",
+        revoked_t: "Acceso revocado", revoked_d: "Acceso revocado por la gerencia de tu empresa. Contacta con tu responsable.",
+        expired_t: "Suscripción caducada / cuenta suspendida", expired_d: "El período activo de la empresa ha finalizado o la cuenta está suspendida. Contacta con Calsi Forestal Tech, S.L.",
+        trial_msg: (d) => `⏳ Período de prueba: ${d} días restantes`,
+        toast_saved: "Guardado correctamente", toast_copied: "Código copiado", toast_sig: "Se requiere firma antes de guardar",
+        toast_csv: "Archivo CSV descargado", toast_kml: "Capa KML/GPX cargada", toast_sync: "Cola sincronizada"
+      }
+    };
+
+    let lang = localStorage.getItem('cf_lang') || 'cat';
+    const t = (k) => I18N[lang][k] || k;
+
+    /* ---------- 3. APP STATE ---------- */
+    let appMode = 'none'; // 'cloud' | 'demo'
+    let currentTab = 'informes';
+    let sessionUser = null;
+    let profile = null;
+    let company = null;
+    let pendingPhotoBase64 = '';
+    let pendingGps = null;
+    let activeShift = null;
+    let shiftInterval = null;
+    let db = { obras: [], informes: [], maquinaria: [], epis_stock: [], epis_entregas: [], fitxatges: [], perfiles: [] };
+    let offlineQueue = JSON.parse(localStorage.getItem('cf_offline_queue') || '[]');
+
+    function getDemoData() {
+      const today = new Date().toISOString().slice(0, 10);
+      return {
+        obras: [
+          { id: 'o1', nombre: 'Franja de seguretat Castellterçol', cliente: 'Ajuntament de Castellterçol', presupuesto: 4800, coste_hora_equipo: 34, activa: true },
+          { id: 'o2', nombre: 'Aclarida pi pinyer Sant Llorenç', cliente: 'Finca Masia del Bosc', presupuesto: 3600, coste_hora_equipo: 32, activa: true }
+        ],
+        informes: [
+          { id: 'i1', operario: 'Marc Soler', obra: 'Franja de seguretat Castellterçol', fecha: today, horas: 8, tarea: 'Estassada / Desbrossament', notas: 'Obertura de franja perimetral de 25m.', lat: 41.7518, lng: 2.1224, foto_url: '' }
+        ],
+        maquinaria: [
+          { id: 'm1', codigo_qr: 'MOT-01', nombre: 'Motoserra Stihl MS 261', estado: 'en_uso', operario_actual: 'Marc Soler', horas_uso: 22, horas_revision: 25, ultima_incidencia: null, gravedad: null, lat: 41.752, lng: 2.122 },
+          { id: 'm2', codigo_qr: 'DES-04', nombre: 'Desbrossadora Stihl FS 460', estado: 'disponible', operario_actual: null, horas_uso: 44, horas_revision: 50, ultima_incidencia: null, gravedad: null, lat: 41.751, lng: 2.121 },
+          { id: 'm3', codigo_qr: 'BIO-01', nombre: 'Biotrituradora Forestal', estado: 'averia', operario_actual: null, horas_uso: 53, horas_revision: 50, ultima_incidencia: 'Vibració al rotor de fulles', gravedad: 'grave', lat: 41.750, lng: 2.120 }
+        ],
+        epis_stock: [
+          { id: 's1', articulo: 'Botes antitall classe 2', talla: '43', stock: 4, stock_minimo: 3 },
+          { id: 's2', articulo: 'Pantalons antitall', talla: 'L', stock: 2, stock_minimo: 3 },
+          { id: 's3', articulo: 'Casc forestal amb pantalla', talla: 'Única', stock: 5, stock_minimo: 3 }
+        ],
+        epis_entregas: [
+          { id: 'e1', operario: 'Marc Soler', articulo: 'Botes antitall classe 2', talla: '43', cantidad: 1, firma_base64: '', created_at: new Date().toISOString() }
+        ],
+        fitxatges: [
+          { id: 'f1', operario: 'Marc Soler', tipo: 'entrada', lat: 41.7512, lng: 2.1218, created_at: new Date().toISOString() }
+        ],
+        perfiles: [
+          { id: 'u1', nombre: 'Gerent Demo', rol: 'gerencia', activo: true },
+          { id: 'u2', nombre: 'Marc Soler', rol: 'operario', activo: true },
+          { id: 'u3', nombre: 'Oriol Serra', rol: 'operario', activo: false }
+        ]
+      };
+    }
+
+    /* ---------- 4. LOGOS (SVG INSTANT + SAFE IMG SWAP ONLOAD) ---------- */
+    function mountLogos() {
+      document.querySelectorAll('[data-logo-slot]').forEach((slot) => {
+        const type = slot.getAttribute('data-logo-slot');
+        const cls = slot.getAttribute('data-logo-class') || '';
+        const sym = type === 'horizontal' ? '#svg-logo-horizontal' : '#svg-logo-round';
+        const vb = type === 'horizontal' ? '0 0 380 96' : '0 0 220 220';
+        slot.innerHTML = `<svg class="${cls}" viewBox="${vb}" role="img" aria-label="CalsiForestal"><use href="${sym}"/></svg>`;
+
+        const img = new Image();
+        img.onload = () => {
+          img.alt = 'CalsiForestal';
+          img.className = cls;
+          slot.innerHTML = '';
+          slot.appendChild(img);
+        };
+        img.src = type === 'horizontal' ? './logo-horizontal.jpg' : './logo-redondo.jpg';
+      });
+    }
+
+    /* ---------- 5. AUTH & COMMERCIAL ACCESS CONTROL (v2.1) ---------- */
+    function switchAuthTab(tab) {
+      document.getElementById('auth-msg').classList.add('hidden');
+      document.getElementById('form-auth-login').classList.toggle('hidden', tab !== 'login');
+      document.getElementById('form-auth-join').classList.toggle('hidden', tab !== 'join');
+      document.getElementById('form-auth-activate').classList.toggle('hidden', tab !== 'activate');
+      document.getElementById('auth-main-tabs').classList.toggle('hidden', tab === 'activate');
+      document.getElementById('activate-link-wrap').classList.toggle('hidden', tab === 'activate');
+
+      document.querySelectorAll('[data-auth-tab]').forEach((b) => {
+        const on = b.getAttribute('data-auth-tab') === tab;
+        b.className = on
+          ? 'py-2 rounded-lg text-xs font-extrabold bg-[#14532d] text-white transition-all'
+          : 'py-2 rounded-lg text-xs font-extrabold text-slate-600 hover:bg-slate-100 transition-all';
+      });
+    }
+
+    function showAuthMsg(msg, isErr = true) {
+      const el = document.getElementById('auth-msg');
+      el.textContent = msg;
+      el.className = isErr
+        ? 'rounded-xl px-3 py-2 text-xs font-bold bg-red-50 text-red-700 border border-red-200'
+        : 'rounded-xl px-3 py-2 text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-200';
+      el.classList.remove('hidden');
+    }
+
+    async function handleCloudLogin(e) {
+      e.preventDefault();
+      if (!sb) return showAuthMsg('Supabase no disponible.');
+      const email = document.getElementById('login-email').value.trim();
+      const password = document.getElementById('login-pass').value;
+      const btn = document.getElementById('btn-login-submit');
+      btn.disabled = true;
+      try {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password });
+        if (error) throw error;
+        await bootstrapCloudSession(data.user);
+      } catch (err) {
+        showAuthMsg(err.message || 'Error en iniciar sessió');
+      } finally { btn.disabled = false; }
+    }
+
+    async function handleCloudJoin(e) {
+      e.preventDefault();
+      if (!sb) return showAuthMsg('Supabase no disponible.');
+      const code = document.getElementById('join-code').value.trim().toUpperCase();
+      const name = document.getElementById('join-name').value.trim();
+      const email = document.getElementById('join-email').value.trim();
+      const password = document.getElementById('join-pass').value;
+      const btn = document.getElementById('btn-join-submit');
+      btn.disabled = true;
+      try {
+        const { data, error } = await sb.auth.signUp({ email, password });
+        if (error) throw error;
+        const { error: rpcErr } = await sb.rpc('unirse_a_empresa', { p_codigo: code, p_nombre_usuario: name });
+        if (rpcErr) throw rpcErr;
+        await bootstrapCloudSession(data.user);
+      } catch (err) {
+        showAuthMsg(err.message || "Error en unir-se a l'empresa");
+      } finally { btn.disabled = false; }
+    }
+
+    async function handleCloudActivate(e) {
+      e.preventDefault();
+      if (!sb) return showAuthMsg('Supabase no disponible.');
+      const key = document.getElementById('act-key').value.trim().toUpperCase();
+      const emp = document.getElementById('act-emp').value.trim();
+      const name = document.getElementById('act-name').value.trim();
+      const email = document.getElementById('act-email').value.trim();
+      const password = document.getElementById('act-pass').value;
+      const btn = document.getElementById('btn-act-submit');
+      btn.disabled = true;
+      try {
+        const { data, error } = await sb.auth.signUp({ email, password });
+        if (error) throw error;
+        const { error: rpcErr } = await sb.rpc('crear_empresa_y_perfil', {
+          p_nombre_empresa: emp,
+          p_nombre_usuario: name,
+          p_clave_activacion: key
+        });
+        if (rpcErr) throw rpcErr;
+        await bootstrapCloudSession(data.user);
+      } catch (err) {
+        showAuthMsg(err.message || "Clau d'activació no vàlida o ja utilitzada");
+      } finally { btn.disabled = false; }
+    }
+
+    async function bootstrapCloudSession(user) {
+      sessionUser = user;
+      const { data: perf, error: pErr } = await sb.from('perfiles')
+        .select('id, empresa_id, nombre, rol, coste_hora, activo')
+        .eq('id', user.id).single();
+      if (pErr || !perf) return showAuthMsg("Perfil no trobat. Contacta amb la gerència.");
+
+      const { data: emp, error: eErr } = await sb.from('empresas')
+        .select('id, nombre, cif, codigo_acceso, estado, caduca_el')
+        .eq('id', perf.empresa_id).single();
+      if (eErr || !emp) return showAuthMsg("Empresa no trobada.");
+
+      profile = perf;
+      company = emp;
+
+      // 1. Check Worker Revocation
+      if (profile.activo === false) {
+        showBlockedScreen('revoked');
+        return;
+      }
+
+      // 2. Check Subscription Suspended or Expired
+      const now = new Date();
+      const expired = company.caduca_el && new Date(company.caduca_el) < now;
+      if (company.estado === 'suspendida' || expired) {
+        showBlockedScreen('expired');
+        return;
+      }
+
+      appMode = 'cloud';
+      document.getElementById('welcome-screen').classList.add('hidden');
+      document.getElementById('blocked-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      updateShellBadges();
+      await loadCloudData();
+      syncOfflineQueue(true);
+      switchTab(profile.rol === 'gerencia' ? 'gerencia' : 'informes');
+    }
+
+    function showBlockedScreen(reason) {
+      document.getElementById('welcome-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('blocked-screen').classList.remove('hidden');
+      document.getElementById('blocked-company').textContent = company ? company.nombre : '';
+      if (reason === 'revoked') {
+        document.getElementById('blocked-icon').textContent = '🚫';
+        document.getElementById('blocked-title').textContent = t('revoked_t');
+        document.getElementById('blocked-desc').textContent = t('revoked_d');
+        document.getElementById('blocked-contact-btns').classList.add('hidden');
+      } else {
+        document.getElementById('blocked-icon').textContent = '⏳';
+        document.getElementById('blocked-title').textContent = t('expired_t');
+        document.getElementById('blocked-desc').textContent = t('expired_d');
+        document.getElementById('blocked-contact-btns').classList.remove('hidden');
+      }
+    }
+
+    /* ---------- 6. DEMO MODE & PIN PAD ---------- */
+    let pinBuf = '';
+    function openPinModal() {
+      pinBuf = '';
+      renderPinDots();
+      document.getElementById('pin-err').classList.add('hidden');
+      openModal('modal-pin');
+    }
+    function pressPin(d) {
+      if (pinBuf.length >= 4) return;
+      pinBuf += d;
+      renderPinDots();
+      if (pinBuf.length === 4) {
+        if (pinBuf === '1234') {
+          closeModal('modal-pin');
+          enterDemoMode('gerencia');
+        } else {
+          document.getElementById('pin-err').classList.remove('hidden');
+          setTimeout(() => { pinBuf = ''; renderPinDots(); }, 450);
+        }
+      }
+    }
+    function renderPinDots() {
+      const dots = document.getElementById('pin-dots').children;
+      for (let i = 0; i < 4; i++) {
+        dots[i].className = i < pinBuf.length
+          ? 'w-4 h-4 rounded-full bg-[#14532d] border-2 border-[#14532d]'
+          : 'w-4 h-4 rounded-full border-2 border-[#0f2942]';
+      }
+    }
+
+    function enterDemoMode(rol) {
+      appMode = 'demo';
+      company = { id: 'demo', nombre: 'Forestals Demo Castellterçol', codigo_acceso: 'CF-DEMO', estado: 'prueba', caduca_el: new Date(Date.now() + 14 * 86400000).toISOString() };
+      profile = { id: 'u1', empresa_id: 'demo', nombre: rol === 'gerencia' ? 'Gerent Demo' : 'Marc Soler', rol, activo: true };
+      const saved = localStorage.getItem('cf_demo_db');
+      db = saved ? JSON.parse(saved) : getDemoData();
+      document.getElementById('welcome-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      updateShellBadges();
+      renderAll();
+      switchTab(rol === 'gerencia' ? 'gerencia' : 'informes');
+    }
+
+    async function handleLogout() {
+      if (appMode === 'cloud' && sb) {
+        try { await sb.auth.signOut(); } catch (e) {}
+      }
+      appMode = 'none'; sessionUser = null; profile = null; company = null;
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('blocked-screen').classList.add('hidden');
+      document.getElementById('welcome-screen').classList.remove('hidden');
+      switchAuthTab('login');
+    }
+
+    /* ---------- 7. CLOUD DATA LOAD & OFFLINE QUEUE ---------- */
+    async function loadCloudData() {
+      if (appMode !== 'cloud' || !sb) return;
+      try {
+        const [o, i, m, s, e, f, p] = await Promise.all([
+          sb.from('obras').select('*').order('created_at', { ascending: false }),
+          sb.from('informes').select('*').order('created_at', { ascending: false }).limit(50),
+          sb.from('maquinaria').select('*').order('codigo_qr'),
+          sb.from('epis_stock').select('*').order('articulo'),
+          sb.from('epis_entregas').select('*').order('created_at', { ascending: false }).limit(30),
+          sb.from('fitxatges').select('*').order('created_at', { ascending: false }).limit(30),
+          sb.from('perfiles').select('id, nombre, rol, activo').order('nombre')
+        ]);
+        db.obras = o.data || [];
+        db.informes = i.data || [];
+        db.maquinaria = m.data || [];
+        db.epis_stock = s.data || [];
+        db.epis_entregas = e.data || [];
+        db.fitxatges = f.data || [];
+        db.perfiles = p.data || [];
+      } catch (err) {
+        showToast('Error carregant dades');
+      }
+      renderAll();
+    }
+
+    function saveDemoDb() {
+      if (appMode === 'demo') localStorage.setItem('cf_demo_db', JSON.stringify(db));
+    }
+
+    function pushOfflineOp(table, payload) {
+      offlineQueue.push({ id: Date.now() + Math.random(), table, payload });
+      localStorage.setItem('cf_offline_queue', JSON.stringify(offlineQueue));
+      updateSyncUI();
+    }
+
+    async function syncOfflineQueue(silent = false) {
+      updateSyncUI();
+      if (appMode !== 'cloud' || !sb || !navigator.onLine || !offlineQueue.length) {
+        if (!silent && appMode === 'cloud') await loadCloudData();
+        return;
+      }
+      const rem = [];
+      for (const op of offlineQueue) {
+        try {
+          const { error } = await sb.from(op.table).insert(op.payload);
+          if (error) rem.push(op);
+        } catch (e) { rem.push(op); }
+      }
+      offlineQueue = rem;
+      localStorage.setItem('cf_offline_queue', JSON.stringify(offlineQueue));
+      updateSyncUI();
+      await loadCloudData();
+      if (!silent) showToast(t('toast_sync'));
+    }
+
+    function updateSyncUI() {
+      const off = !navigator.onLine;
+      document.getElementById('offline-banner').classList.toggle('hidden', !off);
+      const q = offlineQueue.length;
+      document.querySelectorAll('[data-sync-pill]').forEach((p) => {
+        const dot = p.querySelector('[data-sync-dot]');
+        const lbl = p.querySelector('[data-sync-label]');
+        if (off) {
+          dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+          lbl.textContent = 'Offline';
+        } else if (q > 0) {
+          dot.className = 'w-2 h-2 rounded-full bg-teal-500';
+          lbl.textContent = `${q} pend.`;
+        } else {
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          lbl.textContent = appMode === 'demo' ? 'Demo' : 'Cloud';
+        }
+      });
+    }
+
+    /* ---------- 8. FITXATGE GPS & INFORMES DIARIS + VOICE ---------- */
+    function getGPS(cb) {
+      if (!navigator.geolocation) return cb({ lat: 41.7512, lng: 2.1218 });
+      navigator.geolocation.getCurrentPosition(
+        (p) => cb({ lat: +p.coords.latitude.toFixed(5), lng: +p.coords.longitude.toFixed(5) }),
+        () => cb({ lat: 41.7512, lng: 2.1218 }),
+        { timeout: 4000 }
+      );
+    }
+
+    function clockAction(tipo) {
+      getGPS(async (coords) => {
+        const rec = {
+          empresa_id: company.id,
+          user_id: sessionUser ? sessionUser.id : null,
+          operario: profile.nombre,
+          tipo,
+          lat: coords.lat,
+          lng: coords.lng,
+          created_at: new Date().toISOString()
+        };
+        if (tipo === 'entrada') {
+          activeShift = { start: Date.now(), paused: 0, pauseAt: null, gps: coords };
+        } else if (tipo === 'pausa' && activeShift) {
+          if (!activeShift.pauseAt) activeShift.pauseAt = Date.now();
+          else { activeShift.paused += Date.now() - activeShift.pauseAt; activeShift.pauseAt = null; }
+        } else if (tipo === 'salida') {
+          activeShift = null;
+        }
+        updateShiftUI();
+
+        if (appMode === 'cloud' && sb) {
+          if (navigator.onLine) {
+            await sb.from('fitxatges').insert(rec);
+            await loadCloudData();
+          } else {
+            pushOfflineOp('fitxatges', rec);
+            db.fitxatges.unshift(rec);
+            renderFitxatges();
+          }
+        } else {
+          db.fitxatges.unshift({ ...rec, id: 'f-' + Date.now() });
+          saveDemoDb();
+          renderFitxatges();
+        }
+        showToast(t('toast_saved'));
+      });
+    }
+
+    function updateShiftUI() {
+      const bIn = document.getElementById('btn-clock-in');
+      const bPa = document.getElementById('btn-clock-pause');
+      const bOu = document.getElementById('btn-clock-out');
+      const badge = document.getElementById('shift-badge');
+      if (!activeShift) {
+        bIn.disabled = false; bPa.disabled = true; bOu.disabled = true;
+        badge.textContent = t('shift_idle');
+        document.getElementById('shift-timer').textContent = '00:00:00';
+        return;
+      }
+      bIn.disabled = true; bPa.disabled = false; bOu.disabled = false;
+      const isP = !!activeShift.pauseAt;
+      badge.textContent = isP ? t('shift_pause') : t('shift_on');
+      document.getElementById('shift-gps-lbl').textContent = `GPS: ${activeShift.gps.lat}, ${activeShift.gps.lng}`;
+      const now = isP ? activeShift.pauseAt : Date.now();
+      const sec = Math.max(0, Math.floor((now - activeShift.start - activeShift.paused) / 1000));
+      const pad = (n) => String(n).padStart(2, '0');
+      document.getElementById('shift-timer').textContent = `${pad(Math.floor(sec / 3600))}:${pad(Math.floor((sec % 3600) / 60))}:${pad(sec % 60)}`;
+    }
+
+    function startVoiceDictation() {
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return runDemoVoice();
+      const btn = document.getElementById('btn-voice');
+      const rec = new SR();
+      rec.lang = lang === 'cat' ? 'ca-ES' : 'es-ES';
+      btn.classList.add('voice-listening', 'bg-red-600');
+      rec.onresult = (e) => parseVoice(e.results[0][0].transcript);
+      rec.onerror = () => runDemoVoice();
+      rec.onend = () => btn.classList.remove('voice-listening', 'bg-red-600');
+      rec.start();
+    }
+
+    function runDemoVoice() {
+      const txt = lang === 'cat'
+        ? "Avui a Castellterçol hem fet 5 hores d'estassada i s'ha trencat el capçal de la Stihl FS 460"
+        : "Hoy en Castellterçol hemos hecho 5 horas de desbroce y se ha roto el cabezal de la Stihl FS 460";
+      parseVoice(txt);
+    }
+
+    function parseVoice(text) {
+      const low = text.toLowerCase();
+      document.getElementById('voice-box').classList.remove('hidden');
+      document.getElementById('voice-text').textContent = `"${text}"`;
+      const hm = low.match(/(\d+(?:[.,]\d+)?)\s*(?:hores|horas|h\b)/);
+      if (hm) document.getElementById('inf-horas').value = hm[1].replace(',', '.');
+      const obraSel = document.getElementById('inf-obra');
+      for (const opt of obraSel.options) {
+        if (opt.value.toLowerCase().split(' ').some((w) => w.length > 4 && low.includes(w))) {
+          obraSel.value = opt.value; break;
+        }
+      }
+      document.getElementById('inf-notas').value = text;
+
+      const brkRow = document.getElementById('voice-brk-row');
+      if (/(trencat|avaria|averia|roto|falla|capçal|cabezal)/.test(low) && db.maquinaria.length) {
+        const m = db.maquinaria.find((x) => low.includes(x.codigo_qr.toLowerCase()) || x.nombre.toLowerCase().split(' ').some((w) => w.length > 3 && low.includes(w))) || db.maquinaria[0];
+        document.getElementById('voice-brk-msg').textContent = `⚠️ ${m.nombre}`;
+        document.getElementById('voice-brk-btn').onclick = () => openBreakdownModal(m.id, text);
+        brkRow.classList.remove('hidden');
+      } else brkRow.classList.add('hidden');
+    }
+
+    function captureInformeGPS() {
+      getGPS((c) => {
+        pendingGps = c;
+        document.getElementById('inf-gps-lbl').textContent = `${c.lat}, ${c.lng}`;
+      });
+    }
+
+    function handlePhotoChange(e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const sc = Math.min(1, 800 / img.width);
+          const c = document.createElement('canvas');
+          c.width = img.width * sc; c.height = img.height * sc;
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          pendingPhotoBase64 = c.toDataURL('image/jpeg', 0.65);
+          document.getElementById('inf-foto-preview').src = pendingPhotoBase64;
+          document.getElementById('inf-foto-preview-wrap').classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+      };
+      r.readAsDataURL(f);
+    }
+
+    function clearPhoto() {
+      pendingPhotoBase64 = '';
+      document.getElementById('inf-foto').value = '';
+      document.getElementById('inf-foto-preview-wrap').classList.add('hidden');
+    }
+
+    async function handleSaveInforme(e) {
+      e.preventDefault();
+      let fotoUrl = pendingPhotoBase64;
+
+      if (appMode === 'cloud' && sb && navigator.onLine && pendingPhotoBase64) {
+        try {
+          const blob = await (await fetch(pendingPhotoBase64)).blob();
+          const path = `${company.id}/${Date.now()}.jpg`;
+          const { error: upErr } = await sb.storage.from('fotos').upload(path, blob, { contentType: 'image/jpeg' });
+          if (!upErr) {
+            const { data: pub } = sb.storage.from('fotos').getPublicUrl(path);
+            fotoUrl = pub.publicUrl;
+          }
+        } catch (err) {}
+      }
+
+      const rec = {
+        empresa_id: company.id,
+        user_id: sessionUser ? sessionUser.id : null,
+        operario: profile.nombre,
+        obra: document.getElementById('inf-obra').value,
+        fecha: document.getElementById('inf-fecha').value,
+        horas: parseFloat(document.getElementById('inf-horas').value) || 0,
+        tarea: document.getElementById('inf-tarea').value,
+        notas: document.getElementById('inf-notas').value.trim(),
+        lat: pendingGps ? pendingGps.lat : 41.7515,
+        lng: pendingGps ? pendingGps.lng : 2.1220,
+        foto_url: fotoUrl || null
+      };
+
+      if (appMode === 'cloud' && sb) {
+        if (navigator.onLine) {
+          await sb.from('informes').insert(rec);
+          await loadCloudData();
+        } else {
+          pushOfflineOp('informes', rec);
+          db.informes.unshift(rec);
+          renderAll();
+        }
+      } else {
+        db.informes.unshift({ ...rec, id: 'i-' + Date.now() });
+        saveDemoDb();
+        renderAll();
+      }
+      e.target.reset();
+      document.getElementById('inf-fecha').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('inf-horas').value = '8';
+      pendingGps = null;
+      document.getElementById('inf-gps-lbl').textContent = t('btn_gps');
+      clearPhoto();
+      showToast(t('toast_saved'));
+    }
+
+    /* ---------- 9. MAPA LEAFLET + KML/GPX ---------- */
+    let map = null, osmL = null, satL = null, mkL = null, parcelL = null;
+    function initMap() {
+      if (map || typeof L === 'undefined') return;
+      map = L.map('forest-map').setView([41.751, 2.122], 13);
+      osmL = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OSM' }).addTo(map);
+      satL = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { attribution: '© Esri' });
+      mkL = L.layerGroup().addTo(map);
+      parcelL = L.layerGroup().addTo(map);
+      refreshMap();
+    }
+    function setMapBase(type) {
+      if (!map) return;
+      if (type === 'sat') { map.removeLayer(osmL); satL.addTo(map); }
+      else { map.removeLayer(satL); osmL.addTo(map); }
+      document.getElementById('btn-map-osm').className = type === 'osm' ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white text-[#0f2942] shadow-2xs' : 'px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+      document.getElementById('btn-map-sat').className = type === 'sat' ? 'px-2.5 py-1 rounded-lg text-xs font-extrabold bg-white text-[#0f2942] shadow-2xs' : 'px-2.5 py-1 rounded-lg text-xs font-extrabold text-slate-600';
+    }
+    function refreshMap() {
+      if (!mkL) return;
+      mkL.clearLayers();
+      db.informes.forEach((p) => {
+        if (p.lat && p.lng) L.circleMarker([p.lat, p.lng], { radius: 8, fillColor: '#16a34a', color: '#fff', weight: 2, fillOpacity: 0.9 }).bindPopup(`<b>${esc(p.obra)}</b><br>${esc(p.operario)} (${p.horas}h)`).addTo(mkL);
+      });
+      db.maquinaria.filter((m) => m.estado === 'averia').forEach((m) => {
+        if (m.lat && m.lng) L.circleMarker([m.lat, m.lng], { radius: 9, fillColor: '#dc2626', color: '#fff', weight: 2, fillOpacity: 0.95 }).bindPopup(`<b>⚠️ ${esc(m.nombre)}</b><br>${esc(m.ultima_incidencia || '')}`).addTo(mkL);
+      });
+      db.fitxatges.forEach((f) => {
+        if (f.lat && f.lng) L.circleMarker([f.lat, f.lng], { radius: 6, fillColor: '#2563eb', color: '#fff', weight: 2, fillOpacity: 0.9 }).bindPopup(`<b>🕒 ${esc(f.operario)}</b> (${f.tipo})`).addTo(mkL);
+      });
+    }
+    function handleKmlUpload(e) {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = (ev) => {
+        initMap(); parcelL.clearLayers();
+        const xml = new DOMParser().parseFromString(ev.target.result, 'text/xml');
+        const bounds = [];
+        for (const node of xml.getElementsByTagName('coordinates')) {
+          const pts = node.textContent.trim().split(/\s+/).map((s) => { const [ln, la] = s.split(',').map(Number); return (!isNaN(la) && !isNaN(ln)) ? [la, ln] : null; }).filter(Boolean);
+          if (pts.length >= 3) { L.polygon(pts, { color: '#b45309', fillColor: '#fbbf24', fillOpacity: 0.35 }).addTo(parcelL); bounds.push(...pts); }
+        }
+        const trk = [...xml.getElementsByTagName('trkpt')].map((n) => [parseFloat(n.getAttribute('lat')), parseFloat(n.getAttribute('lon'))]).filter((a) => !isNaN(a[0]));
+        if (trk.length > 1) { L.polyline(trk, { color: '#b45309', weight: 3 }).addTo(parcelL); bounds.push(...trk); }
+        if (bounds.length) { map.fitBounds(bounds, { padding: [30, 30] }); showToast(t('toast_kml')); }
+      };
+      r.readAsText(f);
+    }
+    function loadDemoParcel() {
+      initMap(); parcelL.clearLayers();
+      const poly = [[41.7535, 2.1190], [41.7542, 2.1252], [41.7495, 2.1260], [41.7488, 2.1198]];
+      L.polygon(poly, { color: '#b45309', fillColor: '#fbbf24', fillOpacity: 0.35 }).bindPopup('<b>Parcel·la Castellterçol (14,2 ha)</b>').addTo(parcelL);
+      map.fitBounds(poly, { padding: [30, 30] });
+      showToast(t('toast_kml'));
+    }
+
+    /* ---------- 10. MAQUINÀRIA + QR ---------- */
+    let qrScanner = null;
+    function openQrScanner() {
+      openModal('modal-qr-scan');
+      document.getElementById('qr-sim-btns').innerHTML = db.maquinaria.map((m) =>
+        `<button type="button" onclick="onQrFound('${esc(m.codigo_qr)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-[#14532d] hover:text-white text-xs font-extrabold">${esc(m.codigo_qr)}</button>`
+      ).join('');
+      try {
+        if (typeof Html5Qrcode !== 'undefined') {
+          qrScanner = new Html5Qrcode('qr-reader');
+          qrScanner.start({ facingMode: 'environment' }, { fps: 10, qrbox: 180 }, (txt) => onQrFound(txt), () => {}).catch(() => {});
+        }
+      } catch (e) {}
+    }
+    function closeQrScanner() {
+      if (qrScanner) { qrScanner.stop().catch(() => {}); qrScanner = null; }
+      closeModal('modal-qr-scan');
+    }
+    function onQrFound(code) {
+      closeQrScanner();
+      const m = db.maquinaria.find((x) => code.includes(x.codigo_qr));
+      if (!m) return showToast(`QR: ${code}`);
+      if (m.estado === 'disponible') updateMaq(m.id, { estado: 'en_uso', operario_actual: profile.nombre });
+      else if (m.estado === 'en_uso') updateMaq(m.id, { estado: 'disponible', operario_actual: null, horas_uso: +(Number(m.horas_uso || 0) + 4).toFixed(1) });
+      else openBreakdownModal(m.id);
+    }
+
+    async function updateMaq(id, patch) {
+      if (appMode === 'cloud' && sb && navigator.onLine) {
+        await sb.from('maquinaria').update(patch).eq('id', id);
+        await loadCloudData();
+      } else {
+        const m = db.maquinaria.find((x) => x.id === id);
+        if (m) Object.assign(m, patch);
+        saveDemoDb();
+        renderAll();
+      }
+      showToast(t('toast_saved'));
+    }
+
+    function openBreakdownModal(id, prefill = '') {
+      const m = db.maquinaria.find((x) => x.id === id); if (!m) return;
+      document.getElementById('brk-maq-id').value = m.id;
+      document.getElementById('brk-maq-name').textContent = `${m.nombre} (${m.codigo_qr})`;
+      document.getElementById('brk-desc').value = prefill;
+      openModal('modal-brk');
+    }
+
+    function submitBreakdown(e) {
+      e.preventDefault();
+      const id = document.getElementById('brk-maq-id').value;
+      const gravedad = document.getElementById('brk-grav').value;
+      const desc = document.getElementById('brk-desc').value.trim();
+      closeModal('modal-brk');
+      getGPS((c) => updateMaq(id, { estado: 'averia', operario_actual: null, ultima_incidencia: desc, gravedad, lat: c.lat, lng: c.lng }));
+    }
+
+    function printQrLabel(id) {
+      const m = db.maquinaria.find((x) => x.id === id); if (!m) return;
+      document.getElementById('print-modal-title').textContent = `QR · ${m.codigo_qr}`;
+      const z = document.getElementById('print-zone');
+      z.innerHTML = `<div class="max-w-xs mx-auto border-2 border-[#0f2942] rounded-2xl p-6 text-center space-y-3">
+        <div class="text-lg font-black text-[#0f2942]">Calsi<span class="text-[#14532d]">Forestal</span></div>
+        <div id="qr-out" class="flex justify-center"></div>
+        <div class="text-xl font-black text-[#0f2942]">${esc(m.codigo_qr)}</div>
+        <div class="text-xs font-bold text-[#14532d]">${esc(m.nombre)}</div>
+        <div class="text-[10px] text-slate-400 font-bold">${esc(company.nombre)}</div>
+      </div>`;
+      openModal('modal-print');
+      if (typeof QRCode !== 'undefined') new QRCode(document.getElementById('qr-out'), { text: `CF:${m.codigo_qr}`, width: 150, height: 150, colorDark: '#0f2942' });
+    }
+
+    /* ---------- 11. MAGATZEM I EPI + SIGNATURE CANVAS ---------- */
+    let sigC, sigCtx, drawing = false, signed = false;
+    function initSig() {
+      sigC = document.getElementById('signature-canvas');
+      sigCtx = sigC.getContext('2d');
+      resizeSig();
+      const pos = (e) => {
+        const r = sigC.getBoundingClientRect();
+        const x = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+        const y = (e.touches ? e.touches[0].clientY : e.clientY) - r.top;
+        return { x, y };
+      };
+      const down = (e) => { if (e.cancelable) e.preventDefault(); drawing = true; signed = true; const p = pos(e); sigCtx.beginPath(); sigCtx.moveTo(p.x, p.y); };
+      const move = (e) => { if (!drawing) return; if (e.cancelable) e.preventDefault(); const p = pos(e); sigCtx.lineWidth = 2.5; sigCtx.lineCap = 'round'; sigCtx.strokeStyle = '#0f2942'; sigCtx.lineTo(p.x, p.y); sigCtx.stroke(); };
+      const up = () => { drawing = false; };
+      sigC.addEventListener('mousedown', down); sigC.addEventListener('mousemove', move); window.addEventListener('mouseup', up);
+      sigC.addEventListener('touchstart', down, { passive: false }); sigC.addEventListener('touchmove', move, { passive: false }); sigC.addEventListener('touchend', up);
+    }
+    function resizeSig() {
+      if (!sigC) return;
+      const r = sigC.getBoundingClientRect(); if (!r.width) return;
+      const d = window.devicePixelRatio || 1;
+      sigC.width = r.width * d; sigC.height = r.height * d;
+      sigCtx.setTransform(d, 0, 0, d, 0, 0); signed = false;
+    }
+    function clearSig() { if (sigCtx) { sigCtx.clearRect(0, 0, sigC.width, sigC.height); signed = false; } }
+
+    function switchEpiTab(tab) {
+      document.getElementById('panel-epi-delivery').classList.toggle('hidden', tab !== 'delivery');
+      document.getElementById('panel-epi-stock').classList.toggle('hidden', tab !== 'stock');
+      document.getElementById('tab-epi-del').className = tab === 'delivery' ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#14532d] text-white' : 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600';
+      document.getElementById('tab-epi-stk').className = tab === 'stock' ? 'px-3 py-1.5 rounded-lg text-xs font-extrabold bg-[#14532d] text-white' : 'px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600';
+      if (tab === 'delivery') setTimeout(resizeSig, 50);
+    }
+
+    async function handleSaveEpi(e) {
+      e.preventDefault();
+      if (!signed) return showToast(t('toast_sig'));
+      const stkId = document.getElementById('epi-item').value;
+      const qty = parseInt(document.getElementById('epi-qty').value, 10) || 1;
+      const st = db.epis_stock.find((s) => s.id === stkId);
+      const rec = {
+        empresa_id: company.id,
+        user_id: sessionUser ? sessionUser.id : null,
+        operario: document.getElementById('epi-operario').value.trim(),
+        articulo: st ? st.articulo : 'EPI',
+        talla: document.getElementById('epi-talla').value,
+        cantidad: qty,
+        firma_base64: sigC.toDataURL('image/png')
+      };
+
+      if (appMode === 'cloud' && sb && navigator.onLine) {
+        await sb.from('epis_entregas').insert(rec);
+        if (st) await sb.from('epis_stock').update({ stock: Math.max(0, st.stock - qty) }).eq('id', st.id);
+        await loadCloudData();
+      } else {
+        if (appMode === 'cloud') pushOfflineOp('epis_entregas', rec);
+        db.epis_entregas.unshift({ ...rec, id: 'e-' + Date.now(), created_at: new Date().toISOString() });
+        if (st) st.stock = Math.max(0, st.stock - qty);
+        saveDemoDb();
+        renderAll();
+      }
+      clearSig();
+      showToast(t('toast_saved'));
+    }
+
+    async function addStock(id, delta) {
+      const st = db.epis_stock.find((s) => s.id === id); if (!st) return;
+      const next = Math.max(0, Number(st.stock) + delta);
+      if (appMode === 'cloud' && sb && navigator.onLine) {
+        await sb.from('epis_stock').update({ stock: next }).eq('id', id);
+        await loadCloudData();
+      } else {
+        st.stock = next;
+        saveDemoDb();
+        renderAll();
+      }
+    }
+
+    /* ---------- 12. GERÈNCIA: TEAM, CODE ROTATION, OBRAS, PDF & CSV ---------- */
+    function copyInviteCode() {
+      const tmp = document.createElement('input');
+      tmp.value = company.codigo_acceso;
+      document.body.appendChild(tmp); tmp.select(); document.execCommand('copy'); document.body.removeChild(tmp);
+      showToast(t('toast_copied'));
+    }
+
+    function shareInviteWhatsApp() {
+      const msg = lang === 'cat'
+        ? `Hola! Uneix-te a la brigada de ${company.nombre} a CalsiForestal amb el codi: ${company.codigo_acceso}`
+        : `¡Hola! Únete a la brigada de ${company.nombre} en CalsiForestal con el código: ${company.codigo_acceso}`;
+      window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+
+    function confirmRotateCode() {
+      openConfirm(
+        t('btn_rotate'),
+        lang === 'cat' ? "El codi actual deixarà de funcionar per a nous registres. Vols generar-ne un de nou?" : "El código actual dejará de funcionar para nuevos registros. ¿Generar uno nuevo?",
+        async () => {
+          if (appMode === 'cloud' && sb) {
+            const { data, error } = await sb.rpc('rotar_codigo_empresa');
+            if (error) return showToast(error.message);
+            company.codigo_acceso = typeof data === 'string' ? data : (data?.codigo_acceso || company.codigo_acceso);
+          } else {
+            company.codigo_acceso = 'CF-' + Math.random().toString(36).slice(2, 6).toUpperCase();
+          }
+          renderGerencia();
+          showToast(t('toast_saved'));
+        }
+      );
+    }
+
+    async function toggleWorkerActive(userId, nextActive) {
+      if (userId === profile.id) return;
+      if (appMode === 'cloud' && sb) {
+        const { error } = await sb.rpc('cambiar_estado_operario', { p_user_id: userId, p_activo: nextActive });
+        if (error) return showToast(error.message);
+        await loadCloudData();
+      } else {
+        const u = db.perfiles.find((x) => x.id === userId);
+        if (u) u.activo = nextActive;
+        saveDemoDb();
+        renderGerencia();
+      }
+      showToast(t('toast_saved'));
+    }
+
+    async function submitNewObra(e) {
+      e.preventDefault();
+      const rec = {
+        empresa_id: company.id,
+        nombre: document.getElementById('obra-nom').value.trim(),
+        cliente: document.getElementById('obra-cli').value.trim(),
+        presupuesto: parseFloat(document.getElementById('obra-pres').value) || 0,
+        coste_hora_equipo: parseFloat(document.getElementById('obra-cost').value) || 30,
+        activa: true
+      };
+      closeModal('modal-new-obra');
+      e.target.reset();
+      if (appMode === 'cloud' && sb) { await sb.from('obras').insert(rec); await loadCloudData(); }
+      else { db.obras.unshift({ ...rec, id: 'o-' + Date.now() }); saveDemoDb(); renderAll(); }
+      showToast(t('toast_saved'));
+    }
+
+    async function submitNewMaq(e) {
+      e.preventDefault();
+      const rec = {
+        empresa_id: company.id,
+        codigo_qr: document.getElementById('maq-codi').value.trim().toUpperCase(),
+        nombre: document.getElementById('maq-nom').value.trim(),
+        estado: 'disponible',
+        horas_uso: 0,
+        horas_revision: parseFloat(document.getElementById('maq-rev').value) || 50
+      };
+      closeModal('modal-new-maq');
+      e.target.reset();
+      if (appMode === 'cloud' && sb) { await sb.from('maquinaria').insert(rec); await loadCloudData(); }
+      else { db.maquinaria.push({ ...rec, id: 'm-' + Date.now() }); saveDemoDb(); renderAll(); }
+      showToast(t('toast_saved'));
+    }
+
+    async function seedSampleDataForCompany() {
+      if (appMode !== 'cloud' || !sb) return;
+      const demo = getDemoData();
+      await sb.from('obras').insert(demo.obras.map((o) => ({ empresa_id: company.id, nombre: o.nombre, cliente: o.cliente, presupuesto: o.presupuesto, coste_hora_equipo: o.coste_hora_equipo })));
+      await sb.from('maquinaria').insert(demo.maquinaria.map((m) => ({ empresa_id: company.id, codigo_qr: m.codigo_qr, nombre: m.nombre, estado: 'disponible', horas_uso: m.horas_uso, horas_revision: m.horas_revision })));
+      await sb.from('epis_stock').insert(demo.epis_stock.map((s) => ({ empresa_id: company.id, articulo: s.articulo, talla: s.talla, stock: s.stock, stock_minimo: s.stock_minimo })));
+      await loadCloudData();
+      showToast(t('toast_saved'));
+    }
+
+    function openPdfReport(obraName) {
+      const obra = db.obras.find((o) => o.nombre === obraName);
+      const reps = db.informes.filter((i) => i.obra === obraName);
+      const totalH = reps.reduce((a, r) => a + Number(r.horas || 0), 0);
+      document.getElementById('print-modal-title').textContent = `PDF A4 · ${obraName}`;
+      document.getElementById('print-zone').innerHTML = `
+        <div class="space-y-4 text-slate-900">
+          <div class="bg-[#0f2942] text-white p-5 rounded-xl flex justify-between items-center">
+            <div><h2 class="text-xl font-black">CalsiForestal</h2><p class="text-xs opacity-80">${esc(company.nombre)} · Calsi Forestal Tech, S.L.</p></div>
+            <div class="text-right text-xs font-bold">${new Date().toLocaleDateString('es-ES')}</div>
+          </div>
+          <div class="border-b border-slate-200 pb-3">
+            <h3 class="text-lg font-extrabold text-[#14532d]">${esc(obraName)}</h3>
+            <p class="text-xs text-slate-600 font-semibold">${obra ? esc(obra.cliente) : ''} · ${totalH} h (${reps.length} ${lang === 'cat' ? 'informes' : 'partes'})</p>
+          </div>
+          <table class="w-full text-xs border-collapse">
+            <thead><tr class="bg-slate-100 text-left"><th class="p-2">Data</th><th class="p-2">Operari</th><th class="p-2">Tasca</th><th class="p-2">Hores</th><th class="p-2">Notes</th></tr></thead>
+            <tbody class="divide-y divide-slate-200">
+              ${reps.map((r) => `<tr><td class="p-2">${esc(r.fecha)}</td><td class="p-2 font-bold">${esc(r.operario)}</td><td class="p-2">${esc(r.tarea)}</td><td class="p-2 font-bold">${r.horas}h</td><td class="p-2">${esc(r.notas || '')}</td></tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      openModal('modal-print');
+    }
+
+    function exportCSV(type) {
+      let rows = [];
+      let name = type === 'informes'
+        ? (lang === 'cat' ? 'CalsiForestal_Informes.csv' : 'CalsiForestal_Partes.csv')
+        : `CalsiForestal_${type}.csv`;
+      if (type === 'informes') {
+        rows.push(['Data', 'Operari', 'Obra', 'Tasca', 'Hores', 'GPS', 'Notes']);
+        db.informes.forEach((r) => rows.push([r.fecha, r.operario, r.obra, r.tarea, r.horas, `${r.lat || ''},${r.lng || ''}`, r.notas || '']));
+      } else if (type === 'fitxatges') {
+        rows.push(['Data', 'Operari', 'Tipus', 'GPS']);
+        db.fitxatges.forEach((f) => rows.push([f.created_at, f.operario, f.tipo, `${f.lat || ''},${f.lng || ''}`]));
+      } else if (type === 'maquinaria') {
+        rows.push(['QR', 'Nom', 'Estat', 'Operari', 'Hores', 'Revisio', 'Incidencia']);
+        db.maquinaria.forEach((m) => rows.push([m.codigo_qr, m.nombre, m.estado, m.operario_actual || '', m.horas_uso, m.horas_revision, m.ultima_incidencia || '']));
+      } else {
+        rows.push(['Article', 'Talla', 'Estoc', 'Minim']);
+        db.epis_stock.forEach((s) => rows.push([s.articulo, s.talla, s.stock, s.stock_minimo]));
+      }
+      const csv = '\uFEFF' + rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      const a = document.createElement('a'); a.href = url; a.download = name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      showToast(t('toast_csv'));
+    }
+
+    /* ---------- 13. RENDERERS ---------- */
+    function updateShellBadges() {
+      document.getElementById('mobile-sub-badge').textContent = `${profile.nombre} · ${company.nombre}`;
+      document.getElementById('desktop-company-badge').textContent = company.nombre;
+      document.getElementById('desktop-user-badge').textContent = profile.nombre;
+      document.getElementById('shift-user-lbl').textContent = profile.nombre;
+      document.getElementById('epi-operario').value = profile.nombre;
+      document.getElementById('inf-fecha').value = new Date().toISOString().slice(0, 10);
+    }
+
+    function renderAll() {
+      // Selects
+      const oSel = document.getElementById('inf-obra');
+      oSel.innerHTML = db.obras.length
+        ? db.obras.map((o) => `<option value="${esc(o.nombre)}">${esc(o.nombre)}</option>`).join('')
+        : `<option value="Obra General">Obra General</option>`;
+      document.getElementById('inf-tarea').innerHTML = I18N[lang].tasks.map((tk) => `<option value="${esc(tk)}">${esc(tk)}</option>`).join('');
+      document.getElementById('brk-grav').innerHTML = I18N[lang].gravs.map((g) => `<option value="${g.v}">${g.l}</option>`).join('');
+      document.getElementById('epi-item').innerHTML = db.epis_stock.map((s) => `<option value="${s.id}">${esc(s.articulo)} (${s.stock})</option>`).join('');
+
+      // Informes
+      document.getElementById('informes-list').innerHTML = db.informes.map((r) => `
+        <article class="bg-white rounded-2xl border border-slate-200 p-3.5 flex gap-3 items-start shadow-2xs">
+          ${r.foto_url ? `<img src="${r.foto_url}" class="w-14 h-14 rounded-xl object-cover border border-slate-200 shrink-0" />` : ''}
+          <div class="flex-1 min-w-0 space-y-0.5">
+            <div class="flex justify-between gap-2"><h3 class="text-sm font-extrabold text-[#0f2942] truncate">${esc(r.obra)}</h3><span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-emerald-100 text-[#14532d]">${r.horas}h</span></div>
+            <p class="text-xs font-semibold text-slate-500">${esc(r.operario)} • <span class="text-[#0d9488]">${esc(r.tarea)}</span> • ${esc(r.fecha)}</p>
+            ${r.notas ? `<p class="text-xs text-slate-600">${esc(r.notas)}</p>` : ''}
+          </div>
+        </article>`).join('');
+
+      renderFitxatges();
+
+      // Maquinària
+      document.getElementById('maq-grid').innerHTML = db.maquinaria.map((m) => {
+        const pct = Math.min(100, Math.round((Number(m.horas_uso || 0) / Number(m.horas_revision || 50)) * 100));
+        const bdg = m.estado === 'disponible' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-800">${t('st_disp')}</span>`
+          : m.estado === 'en_uso' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800">${t('st_uso')}</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-700">${t('st_av')}</span>`;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 space-y-2.5 shadow-2xs">
+            <div class="flex justify-between items-start gap-2">
+              <div><p class="text-[10px] font-extrabold text-slate-400">${esc(m.codigo_qr)}</p><h3 class="text-sm font-extrabold text-[#0f2942]">${esc(m.nombre)}</h3></div>
+              ${bdg}
+            </div>
+            ${m.operario_actual ? `<p class="text-xs font-bold text-slate-600">👤 ${esc(m.operario_actual)}</p>` : ''}
+            ${m.ultima_incidencia ? `<p class="text-xs font-bold text-red-700 bg-red-50 p-2 rounded-lg">⚠️ ${esc(m.ultima_incidencia)}</p>` : ''}
+            <div class="space-y-1">
+              <div class="flex justify-between text-[11px] font-bold text-slate-500"><span>Manteniment</span><span>${m.horas_uso}h / ${m.horas_revision}h</span></div>
+              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-full ${pct >= 100 ? 'bg-red-600' : 'bg-[#14532d]'}" style="width:${pct}%"></div></div>
+            </div>
+            <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
+              ${m.estado === 'disponible' ? `<button type="button" onclick="updateMaq('${m.id}',{estado:'en_uso',operario_actual:profile.nombre})" class="flex-1 min-h-[38px] rounded-xl bg-[#0f2942] text-white font-bold text-xs">${t('btn_agafar')}</button>` : ''}
+              ${m.estado === 'en_uso' ? `<button type="button" onclick="updateMaq('${m.id}',{estado:'disponible',operario_actual:null,horas_uso:+(Number(${m.horas_uso || 0})+4).toFixed(1)})" class="flex-1 min-h-[38px] rounded-xl bg-[#14532d] text-white font-bold text-xs">${t('btn_retorn')} (+4h)</button>` : ''}
+              ${m.estado === 'averia' ? `<button type="button" onclick="updateMaq('${m.id}',{estado:'disponible',ultima_incidencia:null,gravedad:null})" class="flex-1 min-h-[38px] rounded-xl bg-emerald-600 text-white font-bold text-xs">${t('btn_resoldre')}</button>` : `<button type="button" onclick="openBreakdownModal('${m.id}')" class="min-h-[38px] px-3 rounded-xl bg-red-50 text-red-700 border border-red-200 font-bold text-xs">${t('btn_avaria')}</button>`}
+              <button type="button" onclick="printQrLabel('${m.id}')" class="min-h-[38px] px-3 rounded-xl bg-slate-100 text-[#0f2942] font-bold text-xs">${t('btn_qr')}</button>
+            </div>
+          </div>`;
+      }).join('');
+
+      // Stock & EPIs
+      document.getElementById('stock-tbody').innerHTML = db.epis_stock.map((s) => {
+        const low = s.stock <= s.stock_minimo;
+        return `<tr class="${low ? 'bg-red-50/60' : ''}">
+          <td class="p-3 font-bold text-[#0f2942]">${esc(s.articulo)}</td>
+          <td class="p-3 text-center font-black ${low ? 'text-red-600' : 'text-[#14532d]'}">${s.stock}</td>
+          <td class="p-3 text-center text-slate-500">${s.stock_minimo}</td>
+          <td class="p-3 text-right space-x-1">
+            <button type="button" onclick="addStock('${s.id}',1)" class="px-2.5 py-1 rounded-lg bg-[#14532d] text-white font-extrabold text-xs">+1</button>
+            <button type="button" onclick="addStock('${s.id}',5)" class="px-2.5 py-1 rounded-lg bg-[#0f2942] text-white font-extrabold text-xs">+5</button>
+          </td></tr>`;
+      }).join('');
+
+      document.getElementById('epi-entregas-list').innerHTML = db.epis_entregas.map((e) => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 flex items-center justify-between gap-3">
+          <div><p class="text-sm font-extrabold text-[#0f2942]">${esc(e.operario)}</p><p class="text-xs font-bold text-[#14532d]">${esc(e.articulo)} · ${esc(e.talla)} · x${e.cantidad}</p></div>
+          ${e.firma_base64 ? `<img src="${e.firma_base64}" class="w-20 h-12 object-contain border border-slate-200 rounded-lg bg-slate-50" />` : ''}
+        </div>`).join('');
+
+      renderGerencia();
+      if (map) refreshMap();
+    }
+
+    function renderFitxatges() {
+      document.getElementById('fitxatges-list').innerHTML = db.fitxatges.slice(0, 6).map((f) => `
+        <div class="bg-white rounded-xl border border-slate-200 p-3 text-xs flex justify-between items-center">
+          <div><p class="font-extrabold text-[#0f2942]">${esc(f.operario)}</p><p class="text-slate-400 text-[11px]">${new Date(f.created_at).toLocaleString('es-ES')}</p></div>
+          <span class="px-2 py-0.5 rounded-full font-extrabold uppercase text-[10px] bg-slate-100 text-[#14532d]">${esc(f.tipo)}</span>
+        </div>`).join('');
+    }
+
+    function renderGerencia() {
+      if (!company) return;
+      document.getElementById('ger-company-name').textContent = company.nombre;
+      document.getElementById('ger-invite-code').textContent = company.codigo_acceso;
+      document.getElementById('btn-seed-cloud').classList.toggle('hidden', !(appMode === 'cloud' && !db.obras.length));
+
+      // Trial banner
+      const tb = document.getElementById('trial-banner');
+      if (company.estado === 'prueba' && company.caduca_el) {
+        const days = Math.max(0, Math.ceil((new Date(company.caduca_el) - Date.now()) / 86400000));
+        document.getElementById('trial-banner-text').textContent = I18N[lang].trial_msg(days);
+        tb.classList.remove('hidden');
+      } else tb.classList.add('hidden');
+
+      // KPIs
+      document.getElementById('kpi-hours').textContent = `${db.informes.reduce((a, r) => a + Number(r.horas || 0), 0)} h`;
+      document.getElementById('kpi-brk').textContent = db.maquinaria.filter((m) => m.estado === 'averia').length;
+      document.getElementById('kpi-stk').textContent = db.epis_stock.filter((s) => s.stock <= s.stock_minimo).length;
+      document.getElementById('kpi-queue').textContent = offlineQueue.length;
+
+      // Team list
+      document.getElementById('team-list').innerHTML = db.perfiles.map((u) => {
+        const isMe = u.id === profile.id;
+        const active = u.activo !== false;
+        return `<div class="py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <p class="text-sm font-extrabold text-[#0f2942]">${esc(u.nombre)} <span class="text-[10px] uppercase text-slate-400">(${esc(u.rol)})</span></p>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${active ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'}">${active ? t('actiu') : t('baixa')}</span>
+          </div>
+          ${!isMe ? `<button type="button" onclick="toggleWorkerActive('${u.id}', ${!active})" class="px-3 py-1.5 rounded-xl text-xs font-extrabold ${active ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-[#14532d] border border-emerald-200'}">${active ? t('btn_baixa') : t('btn_reactivar')}</button>` : ''}
+        </div>`;
+      }).join('');
+
+      // Obras & profitability
+      document.getElementById('obras-list').innerHTML = db.obras.map((o) => {
+        const hrs = db.informes.filter((i) => i.obra === o.nombre).reduce((a, r) => a + Number(r.horas || 0), 0);
+        const spent = +(hrs * Number(o.coste_hora_equipo || 30)).toFixed(0);
+        const pct = o.presupuesto > 0 ? Math.min(100, Math.round((spent / o.presupuesto) * 100)) : 0;
+        return `<div class="rounded-2xl border border-slate-200 p-3.5 bg-slate-50/50 space-y-2">
+          <div class="flex flex-wrap justify-between items-center gap-2">
+            <div><h3 class="text-sm font-extrabold text-[#0f2942]">${esc(o.nombre)}</h3><p class="text-xs text-slate-500">${esc(o.cliente || '')} · ${hrs}h · ${spent}€ / ${o.presupuesto}€</p></div>
+            <button type="button" onclick="openPdfReport('${esc(o.nombre)}')" class="px-3 py-1.5 rounded-xl bg-[#0f2942] text-white font-extrabold text-xs">📄 ${t('btn_pdf')}</button>
+          </div>
+          <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden"><div class="h-full ${pct >= 100 ? 'bg-red-600' : pct >= 80 ? 'bg-amber-500' : 'bg-[#14532d]'}" style="width:${pct}%"></div></div>
+        </div>`;
+      }).join('');
+    }
+
+    /* ---------- 14. NAVIGATION, LANG, PWA & UTILS ---------- */
+    function requestGerenciaTab() {
+      if (profile && profile.rol === 'gerencia') switchTab('gerencia');
+      else if (appMode === 'demo') openPinModal();
+      else showToast(lang === 'cat' ? 'Accés exclusiu per a Gerència' : 'Acceso exclusivo para Gerencia');
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+      ['informes', 'mapa', 'maquinaria', 'epis', 'gerencia'].forEach((v) => {
+        document.getElementById(`view-${v}`).classList.toggle('hidden', v !== tab);
+      });
+      document.querySelectorAll('[data-nav]').forEach((b) => {
+        const on = b.getAttribute('data-nav') === tab;
+        b.className = on ? 'w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm bg-[#14532d] text-white text-left' : 'w-full min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-bold text-sm text-slate-600 hover:bg-slate-100 text-left';
+      });
+      document.querySelectorAll('[data-nav-m]').forEach((b) => {
+        const on = b.getAttribute('data-nav-m') === tab;
+        b.className = on ? 'min-h-[50px] flex flex-col items-center justify-center rounded-xl bg-emerald-50 text-[#14532d]' : 'min-h-[50px] flex flex-col items-center justify-center rounded-xl text-slate-500';
+      });
+      if (tab === 'mapa') { initMap(); refreshMap(); setTimeout(() => map && map.invalidateSize(), 120); }
+      if (tab === 'epis') setTimeout(resizeSig, 50);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setLang(l) {
+      lang = l;
+      localStorage.setItem('cf_lang', l);
+      document.documentElement.lang = l === 'cat' ? 'ca' : 'es';
+      document.querySelectorAll('[data-lang-btn]').forEach((b) => {
+        const on = b.getAttribute('data-lang-btn') === l;
+        b.className = on
+          ? 'px-2.5 py-1 rounded-full text-xs font-extrabold bg-white text-[#14532d] transition-all'
+          : 'px-2.5 py-1 rounded-full text-xs font-extrabold text-white/90 hover:text-white transition-all';
+      });
+      document.querySelectorAll('[data-i18n]').forEach((el) => {
+        const k = el.getAttribute('data-i18n');
+        if (I18N[l][k] && typeof I18N[l][k] === 'string') el.textContent = I18N[l][k];
+      });
+      if (appMode !== 'none') { renderAll(); updateShiftUI(); }
+    }
+
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function openConfirm(title, msg, onOk) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-msg').textContent = msg;
+      document.getElementById('confirm-ok').onclick = () => { closeModal('modal-confirm'); onOk(); };
+      openModal('modal-confirm');
+    }
+    let toastT = null;
+    function showToast(m) {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = m;
+      el.classList.remove('hidden');
+      clearTimeout(toastT); toastT = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+    function esc(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    // PWA Install & Service Worker
+    let deferredPrompt = null;
+    function updateInstallUI() {
+      const standalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      document.querySelectorAll('[data-install-btn]').forEach((b) => b.classList.toggle('hidden', standalone));
+      document.querySelectorAll('[data-installed-badge]').forEach((b) => b.classList.toggle('hidden', !standalone));
+    }
+    async function handleInstallClick() {
+      if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; }
+      else openModal('modal-install');
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      mountLogos();
+      initSig();
+      switchAuthTab('login');
+      setLang(lang);
+      updateInstallUI();
+      updateSyncUI();
+
+      window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; updateInstallUI(); });
+      window.addEventListener('appinstalled', updateInstallUI);
+      window.addEventListener('online', () => { updateSyncUI(); syncOfflineQueue(true); });
+      window.addEventListener('offline', updateSyncUI);
+      shiftInterval = setInterval(updateShiftUI, 1000);
+
+      try {
+        if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        }
+      } catch (e) {}
+
+      // Auto-restore Supabase session if active
+      if (sb) {
+        try {
+          const { data } = await sb.auth.getSession();
+          if (data && data.session && data.session.user) {
+            await bootstrapCloudSession(data.session.user);
+          }
+        } catch (e) {}
+      }
+    });
+  </script>
+</body>
+</html>
