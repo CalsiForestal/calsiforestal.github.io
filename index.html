@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CalsiForestal — Gestió Forestal | Calsi Forestal Tech, S.L.</title>
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            forest: {
+              deep: '#1B4332',
+              moss: '#2D6A4F',
+              mint: '#E8F0EC',
+              canvas: '#F5F7F5',
+            },
+            safety: {
+              amber: '#D97706',
+              red: '#DC2626',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* High-contrast outdoor-readable base styles */
+    body {
+      background-color: #F5F7F5;
+      color: #0F172A;
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+    }
+
+    /* Prevent scrolling interference when signing on mobile touchscreens */
+    #signature-canvas {
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    /* Hide horizontal scrollbar on pill bars */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Subtle entrance animations */
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-view {
+      animation: fadeSlideUp 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col bg-[#F5F7F5] text-slate-900">
+
+  <!-- ==================== FIXED TOP HEADER ==================== -->
+  <header class="fixed top-0 left-0 right-0 z-40 bg-[#1B4332] text-white shadow-md border-b border-emerald-900/40">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <!-- Brand Identity: CalsiForestal -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-[#2D6A4F] border border-emerald-300/30 flex items-center justify-center shadow-inner shrink-0" aria-hidden="true">
+          <!-- Minimalist Forest-Tech Pine SVG Icon -->
+          <svg class="w-6 h-6 text-[#E8F0EC]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5L6.5 9.5h3L5 15.5h4.5L7 19h10l-2.5-3.5H19l-4.5-6h3L12 2.5z" />
+            <path d="M12 19v3" />
+            <circle cx="12" cy="9.5" r="1" fill="currentColor" stroke="none" />
+            <circle cx="12" cy="14" r="1" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none truncate">CalsiForestal</h1>
+            <span class="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider bg-emerald-950/60 text-emerald-200 border border-emerald-500/30 px-2 py-0.5 rounded-full">
+              DEMO
+            </span>
+          </div>
+          <p id="header-subtitle" class="text-[11px] sm:text-xs text-emerald-200/90 font-medium mt-0.5 truncate">
+            Gestió Forestal en Camp
+          </p>
+        </div>
+      </div>
+
+      <!-- Instant Bilingual Toggle: CAT | ES -->
+      <div class="flex items-center bg-[#122E22] p-1 rounded-full border border-emerald-700/60 shrink-0" role="group" aria-label="Language toggle">
+        <button id="btn-lang-cat" type="button" onclick="setLanguage('cat')" class="px-3 py-1.5 rounded-full text-xs font-extrabold transition-all">
+          CAT
+        </button>
+        <button id="btn-lang-es" type="button" onclick="setLanguage('es')" class="px-3 py-1.5 rounded-full text-xs font-extrabold transition-all">
+          ES
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== RESPONSIVE APP SHELL (SIDEBAR ON DESKTOP + MAIN) ==================== -->
+  <div class="flex-1 w-full max-w-6xl mx-auto pt-16 flex">
+
+    <!-- Desktop Sidebar Navigation (Hidden on Mobile) -->
+    <aside class="hidden md:flex md:flex-col md:w-64 shrink-0 border-r border-slate-200/80 bg-white/90 sticky top-16 h-[calc(100vh-4rem)] p-4 justify-between">
+      <div class="space-y-1.5">
+        <p id="t-sidebar-menu" class="px-3 pb-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+          Mòduls Operatius
+        </p>
+
+        <button type="button" onclick="switchTab('partes')" id="side-partes" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+            <rect x="8" y="2" width="8" height="4" rx="1"/>
+            <path d="M9 12h6M9 16h6"/>
+          </svg>
+          <span id="t-side-partes">Parts Diaris</span>
+        </button>
+
+        <button type="button" onclick="switchTab('maquinaria')" id="side-maquinaria" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+          <span id="t-side-maquinaria">Maquinària i Flota</span>
+        </button>
+
+        <button type="button" onclick="switchTab('epis')" id="side-epis" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+          <span id="t-side-epis">Lliuraments EPI</span>
+        </button>
+
+        <button type="button" onclick="switchTab('gerencia')" id="side-gerencia" class="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-bold text-sm transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"/>
+            <line x1="12" y1="20" x2="12" y2="4"/>
+            <line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+          <span id="t-side-gerencia">Panell Gerència</span>
+        </button>
+      </div>
+
+      <!-- Desktop Sidebar Legal Card -->
+      <div class="rounded-2xl bg-[#E8F0EC] p-3.5 border border-emerald-900/10 space-y-2">
+        <p class="text-xs font-extrabold text-[#1B4332]">Calsi Forestal Tech, S.L.</p>
+        <p id="t-sidebar-legal-sub" class="text-[11px] text-slate-700 leading-relaxed">
+          Plataforma digital per a brigades i empreses forestals.
+        </p>
+        <button type="button" onclick="openLegalModal()" id="t-sidebar-legal-btn" class="text-xs font-bold text-[#2D6A4F] underline underline-offset-2 hover:text-[#1B4332]">
+          Avís Legal
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Scrollable Content Area -->
+    <div class="flex-1 min-w-0 flex flex-col justify-between pb-24 md:pb-10">
+      <main class="w-full max-w-3xl mx-auto px-4 py-5 space-y-6">
+
+        <!-- ==================== MODULE 1: PARTS DIARIS / PARTES DIARIOS ==================== -->
+        <section id="tab-partes" class="space-y-5 animate-view">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 sm:p-6">
+            <div class="flex items-center justify-between gap-2 mb-4">
+              <h2 id="t-report-title" class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2.5">
+                <span class="w-2 h-6 bg-[#2D6A4F] rounded-full shrink-0"></span>
+                <span>Nou Part Diari</span>
+              </h2>
+              <span id="t-report-fast" class="text-xs font-bold text-[#1B4332] bg-[#E8F0EC] border border-emerald-800/15 px-2.5 py-1 rounded-full shrink-0">
+                ⚡ 30 seg
+              </span>
+            </div>
+
+            <form id="report-form" class="space-y-4">
+              <!-- Worker / Brigade & Work Site -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="rep-worker" id="t-lbl-worker" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Operari / Brigada
+                  </label>
+                  <input id="rep-worker" type="text" list="workers-datalist" required
+                    class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] focus:border-[#2D6A4F] outline-none" />
+                  <datalist id="workers-datalist"></datalist>
+                </div>
+
+                <div>
+                  <label for="rep-site" id="t-lbl-site" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Finca / Obra
+                  </label>
+                  <input id="rep-site" type="text" list="sites-datalist" required
+                    class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] focus:border-[#2D6A4F] outline-none" />
+                  <datalist id="sites-datalist"></datalist>
+                </div>
+              </div>
+
+              <!-- Quick Site Pills for 1-Tap Field Entry -->
+              <div id="quick-site-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+              <!-- Task Type & Hours Worked -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="rep-task" id="t-lbl-task" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Tipus de tasca
+                  </label>
+                  <select id="rep-task" required
+                    class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] focus:border-[#2D6A4F] outline-none">
+                  </select>
+                </div>
+
+                <div>
+                  <label id="t-lbl-hours" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Hores treballades
+                  </label>
+                  <div class="flex items-center justify-between h-12 bg-[#F5F7F5] border border-slate-300 rounded-xl p-1">
+                    <button type="button" onclick="adjustHours(-0.5)" aria-label="Decrease hours"
+                      class="w-11 h-10 rounded-lg bg-white border border-slate-200 shadow-xs text-xl font-extrabold text-slate-800 active:scale-95 flex items-center justify-center">
+                      −
+                    </button>
+                    <div class="text-center select-none">
+                      <span id="rep-hours-display" class="text-lg font-extrabold text-[#1B4332]">8.0</span>
+                      <span class="text-xs font-bold text-slate-500 ml-0.5">h</span>
+                    </div>
+                    <button type="button" onclick="adjustHours(0.5)" aria-label="Increase hours"
+                      class="w-11 h-10 rounded-lg bg-white border border-slate-200 shadow-xs text-xl font-extrabold text-slate-800 active:scale-95 flex items-center justify-center">
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Notes -->
+              <div>
+                <label for="rep-notes" id="t-lbl-notes" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                  Notes / Observacions
+                </label>
+                <textarea id="rep-notes" rows="2"
+                  class="w-full p-3 rounded-xl border border-slate-300 bg-[#F5F7F5] text-slate-900 text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] focus:border-[#2D6A4F] outline-none resize-none"></textarea>
+              </div>
+
+              <!-- Photo Upload with Thumbnail Preview -->
+              <div>
+                <label id="t-lbl-photo" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                  Foto de camp (Opcional)
+                </label>
+                <div class="flex items-center gap-3">
+                  <label for="rep-photo-input"
+                    class="flex-1 h-12 px-4 rounded-xl border-2 border-dashed border-emerald-800/30 bg-[#E8F0EC]/60 hover:bg-[#E8F0EC] active:bg-emerald-100 flex items-center justify-center gap-2 cursor-pointer transition-colors">
+                    <svg class="w-5 h-5 text-[#1B4332]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+                      <circle cx="12" cy="13" r="3"/>
+                    </svg>
+                    <span id="t-btn-photo" class="text-sm font-bold text-[#1B4332]">Afegir foto</span>
+                  </label>
+                  <input id="rep-photo-input" type="file" accept="image/*" class="hidden" onchange="handlePhotoSelect(event)" />
+
+                  <div id="rep-photo-preview-wrap" class="hidden relative w-14 h-14 rounded-xl overflow-hidden border-2 border-[#2D6A4F] shrink-0 shadow-xs">
+                    <img id="rep-photo-preview" src="" alt="Preview" class="w-full h-full object-cover" />
+                    <button type="button" onclick="clearPhoto()" aria-label="Remove photo"
+                      class="absolute top-0.5 right-0.5 w-5 h-5 rounded-full bg-[#DC2626] text-white text-xs font-extrabold flex items-center justify-center shadow">
+                      ×
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Submit Report -->
+              <button type="submit" id="t-btn-submit-report"
+                class="w-full py-3.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] active:scale-[0.99] text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <span>Guardar Part Diari</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Submitted Daily Logs List -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+              <h3 id="t-recent-reports" class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Parts Registrats</h3>
+              <span id="reports-count-badge" class="text-xs font-extrabold bg-[#E8F0EC] text-[#1B4332] px-2.5 py-0.5 rounded-full border border-emerald-800/15">0</span>
+            </div>
+            <div id="reports-list" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ==================== MODULE 2: MAQUINÀRIA I FLOTA ==================== -->
+        <section id="tab-maquinaria" class="hidden space-y-4 animate-view">
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="t-fleet-title" class="text-lg sm:text-xl font-extrabold text-slate-900">Maquinària i Flota</h2>
+            <button type="button" onclick="openAddMachineModal()"
+              class="px-3.5 py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] active:scale-95 text-white text-xs font-extrabold shadow-sm flex items-center gap-1.5 transition-all">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 5v14M5 12h14"/></svg>
+              <span id="t-btn-add-machine">Afegir equip</span>
+            </button>
+          </div>
+
+          <!-- Filter Pills -->
+          <div id="fleet-filters" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+
+          <!-- Equipment Cards -->
+          <div id="fleet-list" class="grid grid-cols-1 gap-3"></div>
+        </section>
+
+        <!-- ==================== MODULE 3: LLIURAMENTS EPI ==================== -->
+        <section id="tab-epis" class="hidden space-y-5 animate-view">
+          <div class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-4 sm:p-6">
+            <h2 id="t-epi-deliver-title" class="text-base sm:text-lg font-extrabold text-slate-900 mb-4 flex items-center gap-2.5">
+              <span class="w-2 h-6 bg-[#2D6A4F] rounded-full shrink-0"></span>
+              <span>Registre de Lliurament d'EPI</span>
+            </h2>
+
+            <form id="epi-form" class="space-y-4">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="epi-worker" id="t-epi-lbl-worker" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Treballador
+                  </label>
+                  <input id="epi-worker" type="text" list="workers-datalist" required
+                    class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] outline-none" />
+                </div>
+
+                <div>
+                  <label for="epi-item" id="t-epi-lbl-item" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Material EPI
+                  </label>
+                  <select id="epi-item" required
+                    class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] outline-none">
+                  </select>
+                </div>
+              </div>
+
+              <!-- Size & Quantity -->
+              <div class="grid grid-cols-2 gap-4">
+                <div>
+                  <label for="epi-size" id="t-epi-lbl-size" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Talla
+                  </label>
+                  <select id="epi-size" required
+                    class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] text-slate-900 font-semibold focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] outline-none">
+                  </select>
+                </div>
+
+                <div>
+                  <label id="t-epi-lbl-qty" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-1.5">
+                    Quantitat
+                  </label>
+                  <div class="flex items-center justify-between h-12 bg-[#F5F7F5] border border-slate-300 rounded-xl p-1">
+                    <button type="button" onclick="adjustEpiQty(-1)" aria-label="Decrease quantity"
+                      class="w-10 h-10 rounded-lg bg-white border border-slate-200 shadow-xs text-xl font-extrabold text-slate-800 active:scale-95">
+                      −
+                    </button>
+                    <span id="epi-qty-display" class="text-lg font-extrabold text-[#1B4332] select-none">1</span>
+                    <button type="button" onclick="adjustEpiQty(1)" aria-label="Increase quantity"
+                      class="w-10 h-10 rounded-lg bg-white border border-slate-200 shadow-xs text-xl font-extrabold text-slate-800 active:scale-95">
+                      +
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Interactive HTML5 Canvas Signature Pad -->
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label id="t-epi-lbl-sig" class="block text-xs font-extrabold text-slate-700 uppercase tracking-wide">
+                    Signatura del treballador
+                  </label>
+                  <button type="button" onclick="clearSignature()" id="t-btn-clear-sig"
+                    class="text-xs font-bold text-[#DC2626] hover:bg-red-100 px-2.5 py-1 rounded-lg bg-red-50 transition-colors">
+                    Esborrar firma
+                  </button>
+                </div>
+                <div class="relative rounded-xl border-2 border-slate-300 bg-white overflow-hidden shadow-inner">
+                  <canvas id="signature-canvas" class="w-full h-40 block"></canvas>
+                  <div id="sig-placeholder" class="pointer-events-none absolute inset-0 flex items-center justify-center text-slate-300 text-sm font-bold select-none px-4 text-center">
+                    Signa aquí amb el dit o ratolí
+                  </div>
+                </div>
+              </div>
+
+              <button type="submit" id="t-btn-submit-epi"
+                class="w-full py-3.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] active:scale-[0.99] text-white font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                  <path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span>Registrar Lliurament Signat</span>
+              </button>
+            </form>
+          </div>
+
+          <!-- Saved EPI Receipts -->
+          <div class="space-y-3">
+            <div class="flex items-center justify-between px-1">
+              <h3 id="t-recent-deliveries" class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">Justificants Guardats</h3>
+              <span id="deliveries-count-badge" class="text-xs font-extrabold bg-[#E8F0EC] text-[#1B4332] px-2.5 py-0.5 rounded-full border border-emerald-800/15">0</span>
+            </div>
+            <div id="deliveries-list" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ==================== MODULE 4: PANELL GERÈNCIA ==================== -->
+        <section id="tab-gerencia" class="hidden space-y-5 animate-view">
+          <div class="flex items-center justify-between">
+            <h2 id="t-mgmt-title" class="text-lg sm:text-xl font-extrabold text-slate-900">Panell de Gerència</h2>
+            <span class="text-xs font-bold text-[#2D6A4F] bg-[#E8F0EC] px-2.5 py-1 rounded-full">CalsiForestal</span>
+          </div>
+
+          <!-- 4 Live KPI Cards -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+              <p id="t-kpi-hours" class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">Hores Totals</p>
+              <p id="kpi-val-hours" class="text-2xl font-extrabold text-[#1B4332] mt-1">0h</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+              <p id="t-kpi-reports" class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">Parts Diaris</p>
+              <p id="kpi-val-reports" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+            </div>
+            <div id="kpi-card-broken" class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm transition-colors">
+              <p id="t-kpi-broken" class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">Avaries Actives</p>
+              <p id="kpi-val-broken" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm">
+              <p id="t-kpi-epis" class="text-[11px] font-extrabold text-slate-500 uppercase tracking-wide">EPIs Signats</p>
+              <p id="kpi-val-epis" class="text-2xl font-extrabold text-[#2D6A4F] mt-1">0</p>
+            </div>
+          </div>
+
+          <!-- Priority Alerts: Active Machinery Breakdowns -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm space-y-3">
+            <h3 id="t-breakdowns-title" class="text-sm font-extrabold text-slate-900 uppercase tracking-wide flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-[#DC2626] animate-pulse"></span>
+              <span>Alertes Actives de Maquinària</span>
+            </h3>
+            <div id="mgmt-breakdowns-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Hours Breakdown by Work Site -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm">
+            <h3 id="t-chart-title" class="text-sm font-extrabold text-slate-900 uppercase tracking-wide mb-4">Hores per Finca / Obra</h3>
+            <div id="site-hours-chart" class="space-y-3.5"></div>
+          </div>
+
+          <!-- Recent Activity Feed -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm space-y-3">
+            <h3 id="t-activity-title" class="text-sm font-extrabold text-slate-900 uppercase tracking-wide">Activitat Recent</h3>
+            <div id="mgmt-activity-list" class="divide-y divide-slate-100"></div>
+          </div>
+
+          <!-- Exports, Legal Notice & Demo Controls -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/90 shadow-sm space-y-3">
+            <h3 id="t-controls-title" class="text-sm font-extrabold text-slate-900 uppercase tracking-wide">Exportació CSV i Administració</h3>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button type="button" onclick="exportReportsCSV()"
+                class="w-full py-3 px-3 rounded-xl bg-[#E8F0EC] hover:bg-emerald-200/70 border border-emerald-900/15 text-[#1B4332] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="t-btn-export-reports">Exportar Parts (CSV)</span>
+              </button>
+
+              <button type="button" onclick="exportMachinesCSV()"
+                class="w-full py-3 px-3 rounded-xl bg-[#E8F0EC] hover:bg-emerald-200/70 border border-emerald-900/15 text-[#1B4332] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="t-btn-export-fleet">Exportar Maquinària (CSV)</span>
+              </button>
+
+              <button type="button" onclick="exportDeliveriesCSV()"
+                class="w-full py-3 px-3 rounded-xl bg-[#E8F0EC] hover:bg-emerald-200/70 border border-emerald-900/15 text-[#1B4332] font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 active:scale-[0.99] transition-all">
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <span id="t-btn-export-epis">Exportar EPIs (CSV)</span>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <button type="button" onclick="openLegalModal()"
+                class="w-full py-3 px-4 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200 text-slate-800 font-bold text-sm flex items-center justify-center gap-2 transition-all">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                <span id="t-btn-open-legal">Avís Legal</span>
+              </button>
+
+              <button type="button" onclick="openResetModal()"
+                class="w-full py-3 px-4 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-[#DC2626] font-bold text-sm flex items-center justify-center gap-2 transition-all">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                <span id="t-btn-reset-demo">Restaurar dades demo</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+      </main>
+
+      <!-- ==================== CORPORATE & LEGAL FOOTER ==================== -->
+      <footer class="w-full max-w-3xl mx-auto px-4 pt-4 pb-6 text-center">
+        <div class="border-t border-slate-200 pt-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+          <p class="font-semibold text-slate-600">© 2026 Calsi Forestal Tech, S.L. — CalsiForestal</p>
+          <button type="button" onclick="openLegalModal()" id="t-footer-legal" class="font-bold text-[#2D6A4F] hover:text-[#1B4332] underline underline-offset-2">
+            Avís Legal
+          </button>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==================== FIXED MOBILE BOTTOM NAVIGATION BAR ==================== -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-[0_-4px_14px_rgba(0,0,0,0.06)]">
+    <div class="grid grid-cols-4 h-16">
+      <button type="button" onclick="switchTab('partes')" id="nav-partes" class="flex flex-col items-center justify-center gap-1 transition-colors">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>
+          <rect x="8" y="2" width="8" height="4" rx="1"/>
+          <path d="M9 12h6M9 16h6"/>
+        </svg>
+        <span id="t-nav-partes" class="text-[11px] font-extrabold">Parts</span>
+      </button>
+
+      <button type="button" onclick="switchTab('maquinaria')" id="nav-maquinaria" class="flex flex-col items-center justify-center gap-1 transition-colors">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+        </svg>
+        <span id="t-nav-maquinaria" class="text-[11px] font-extrabold">Maquinària</span>
+      </button>
+
+      <button type="button" onclick="switchTab('epis')" id="nav-epis" class="flex flex-col items-center justify-center gap-1 transition-colors">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+          <path d="m9 12 2 2 4-4"/>
+        </svg>
+        <span id="t-nav-epis" class="text-[11px] font-extrabold">EPIs</span>
+      </button>
+
+      <button type="button" onclick="switchTab('gerencia')" id="nav-gerencia" class="flex flex-col items-center justify-center gap-1 transition-colors">
+        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"/>
+          <line x1="12" y1="20" x2="12" y2="4"/>
+          <line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        <span id="t-nav-gerencia" class="text-[11px] font-extrabold">Gerència</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODALS ==================== -->
+  <div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-4" onclick="closeAllModals(event)">
+
+    <!-- 1. Machine Check-out Modal -->
+    <div id="modal-checkout" class="hidden bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <h3 id="t-m-checkout-title" class="text-base font-extrabold text-slate-900">Agafar equip</h3>
+      <p id="checkout-machine-name" class="text-sm font-bold text-[#1B4332] bg-[#E8F0EC] px-3.5 py-2.5 rounded-xl"></p>
+      <div>
+        <label for="checkout-worker-input" id="t-m-checkout-lbl" class="block text-xs font-extrabold text-slate-700 uppercase mb-1.5">Operari assignat</label>
+        <input id="checkout-worker-input" type="text" list="workers-datalist" class="w-full h-12 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] font-semibold focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] outline-none" />
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeAllModals()" id="t-m-cancel-1" class="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Cancel·lar</button>
+        <button type="button" onclick="confirmCheckout()" id="t-m-confirm-1" class="py-3 rounded-xl bg-[#1B4332] text-white font-bold text-sm">Confirmar</button>
+      </div>
+    </div>
+
+    <!-- 2. Report Machinery Breakdown Modal (with Severity) -->
+    <div id="modal-breakdown" class="hidden bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <h3 id="t-m-break-title" class="text-base font-extrabold text-[#DC2626]">Reportar Avaria</h3>
+      <p id="breakdown-machine-name" class="text-sm font-bold text-slate-900 bg-red-50 px-3.5 py-2.5 rounded-xl border border-red-200"></p>
+      <div class="space-y-3">
+        <div>
+          <label for="breakdown-severity-select" id="t-m-break-sev-lbl" class="block text-xs font-extrabold text-slate-700 uppercase mb-1.5">Gravetat</label>
+          <select id="breakdown-severity-select" class="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] font-semibold focus:bg-white focus:ring-2 focus:ring-[#DC2626] outline-none">
+            <!-- Populated by JS -->
+          </select>
+        </div>
+        <div>
+          <label for="breakdown-issue-input" id="t-m-break-lbl" class="block text-xs font-extrabold text-slate-700 uppercase mb-1.5">Descripció de l'avaria</label>
+          <textarea id="breakdown-issue-input" rows="3" class="w-full p-3 rounded-xl border border-slate-300 bg-[#F5F7F5] text-sm font-medium focus:bg-white focus:ring-2 focus:ring-[#DC2626] outline-none"></textarea>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeAllModals()" id="t-m-cancel-2" class="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Cancel·lar</button>
+        <button type="button" onclick="confirmBreakdown()" id="t-m-confirm-2" class="py-3 rounded-xl bg-[#DC2626] text-white font-bold text-sm">Registrar Avaria</button>
+      </div>
+    </div>
+
+    <!-- 3. Add New Machine Modal -->
+    <div id="modal-add-machine" class="hidden bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <h3 id="t-m-add-title" class="text-base font-extrabold text-slate-900">Afegir nou equip o vehicle</h3>
+      <div class="space-y-3">
+        <div>
+          <label for="new-machine-code" id="t-m-add-code" class="block text-xs font-extrabold text-slate-700 uppercase mb-1">Codi (ex: MOT-03)</label>
+          <input id="new-machine-code" type="text" class="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] text-sm font-bold uppercase focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] outline-none" />
+        </div>
+        <div>
+          <label for="new-machine-name" id="t-m-add-name" class="block text-xs font-extrabold text-slate-700 uppercase mb-1">Nom / Model</label>
+          <input id="new-machine-name" type="text" class="w-full h-11 px-3.5 rounded-xl border border-slate-300 bg-[#F5F7F5] text-sm font-semibold focus:bg-white focus:ring-2 focus:ring-[#2D6A4F] outline-none" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeAllModals()" id="t-m-cancel-3" class="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Cancel·lar</button>
+        <button type="button" onclick="confirmAddMachine()" id="t-m-confirm-3" class="py-3 rounded-xl bg-[#1B4332] text-white font-bold text-sm">Guardar Equip</button>
+      </div>
+    </div>
+
+    <!-- 4. Reset Demo Data Confirmation Modal -->
+    <div id="modal-reset" class="hidden bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <h3 id="t-m-reset-title" class="text-base font-extrabold text-slate-900">Restaurar dades demo?</h3>
+      <p id="t-m-reset-desc" class="text-sm text-slate-600 leading-relaxed"></p>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeAllModals()" id="t-m-cancel-4" class="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Cancel·lar</button>
+        <button type="button" onclick="confirmResetDemo()" id="t-m-confirm-4" class="py-3 rounded-xl bg-[#DC2626] text-white font-bold text-sm">Restaurar</button>
+      </div>
+    </div>
+
+    <!-- 5. Delete Confirmation Modal (Reports / Deliveries) -->
+    <div id="modal-delete" class="hidden bg-white w-full max-w-md rounded-2xl p-5 shadow-2xl space-y-4" onclick="event.stopPropagation()">
+      <h3 id="t-m-del-title" class="text-base font-extrabold text-slate-900">Eliminar registre?</h3>
+      <p id="t-m-del-desc" class="text-sm text-slate-600"></p>
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button type="button" onclick="closeAllModals()" id="t-m-cancel-5" class="py-3 rounded-xl bg-slate-100 text-slate-700 font-bold text-sm">Cancel·lar</button>
+        <button type="button" onclick="confirmDeleteItem()" id="t-m-confirm-5" class="py-3 rounded-xl bg-[#DC2626] text-white font-bold text-sm">Eliminar</button>
+      </div>
+    </div>
+
+    <!-- 6. Avís Legal / Aviso Legal Modal -->
+    <div id="modal-legal" class="hidden bg-white w-full max-w-lg rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-lg bg-[#1B4332] text-[#E8F0EC] flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2.5L6.5 9.5h3L5 15.5h4.5L7 19h10l-2.5-3.5H19l-4.5-6h3L12 2.5z"/><path d="M12 19v3"/></svg>
+          </div>
+          <h3 id="t-legal-title" class="text-base font-extrabold text-slate-900">Avís Legal</h3>
+        </div>
+        <button type="button" onclick="closeAllModals()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 font-bold flex items-center justify-center hover:bg-slate-200">×</button>
+      </div>
+
+      <div id="legal-content" class="space-y-3 text-sm text-slate-700 leading-relaxed">
+        <!-- Populated dynamically in CAT / ES -->
+      </div>
+
+      <button type="button" onclick="closeAllModals()" id="t-legal-close" class="w-full py-3 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white font-bold text-sm">
+        Entès / Tancar
+      </button>
+    </div>
+
+    <!-- 7. Image / Signature Lightbox Modal -->
+    <div id="modal-image" class="hidden bg-white w-full max-w-lg rounded-2xl p-3.5 shadow-2xl space-y-3" onclick="event.stopPropagation()">
+      <div id="lightbox-content" class="w-full max-h-[70vh] flex items-center justify-center rounded-xl bg-[#F5F7F5] overflow-hidden p-2"></div>
+      <button type="button" onclick="closeAllModals()" id="t-m-close-img" class="w-full py-2.5 rounded-xl bg-slate-900 text-white font-bold text-sm">Tancar</button>
+    </div>
+
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" role="status" aria-live="polite"
+    class="fixed top-20 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-3 rounded-xl shadow-xl text-sm font-bold text-white flex items-center gap-2 max-w-[92vw]">
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- ==================== APPLICATION SCRIPT ==================== -->
+  <script>
+    /* =========================================================================
+       1. CONSTANTS, STORAGE KEYS & BILINGUAL DICTIONARY (CAT / ES)
+    ========================================================================= */
+    const STORAGE_STATE_KEY = 'calsiforestal_state_v1';
+    const STORAGE_LANG_KEY = 'calsiforestal_lang';
+
+    const DEFAULT_WORKERS = [
+      'Brigada Vallès 1 — Marc Puig',
+      'Jordi Serra',
+      'Arnau Vidal',
+      'Pol Olivé',
+      'Carlos López'
+    ];
+
+    const DEFAULT_SITES = [
+      'Franja Urb. Can Prat',
+      'Finca El Pujolet',
+      'Parc Natural Sant Llorenç - Sector Est',
+      'Pista Forestal Moianès'
+    ];
+
+    const TASKS = [
+      { id: 'franja', cat: 'Franja de seguretat', es: 'Franja de seguridad' },
+      { id: 'desbrossada', cat: 'Desbrossada', es: 'Desbroce' },
+      { id: 'poda', cat: 'Poda en alçada', es: 'Poda en altura' },
+      { id: 'tala', cat: 'Tala selectiva', es: 'Tala selectiva' },
+      { id: 'biomassa', cat: 'Gestió de biomassa', es: 'Gestión de biomasa' },
+      { id: 'pistes', cat: 'Manteniment pistes', es: 'Mantenimiento pistas' }
+    ];
+
+    const EPI_CATALOG = [
+      { id: 'casc', cat: 'Casc forestal amb pantalla', es: 'Casco forestal con pantalla' },
+      { id: 'pantalons', cat: 'Pantalons antitall Classe 1', es: 'Pantalones anticorte Clase 1' },
+      { id: 'botes', cat: 'Botes forestals', es: 'Botas forestales' },
+      { id: 'guants', cat: 'Guants antivibració', es: 'Guantes antivibración' },
+      { id: 'armilla', cat: 'Armilla alta visibilitat', es: 'Chaleco alta visibilidad' },
+      { id: 'ulleres', cat: 'Ulleres de protecció', es: 'Gafas de protección' }
+    ];
+
+    const EPI_SIZES = [
+      { id: 'unica', cat: 'Única', es: 'Única' },
+      { id: 'S', cat: 'S', es: 'S' },
+      { id: 'M', cat: 'M', es: 'M' },
+      { id: 'L', cat: 'L', es: 'L' },
+      { id: 'XL', cat: 'XL', es: 'XL' },
+      { id: '41', cat: '41', es: '41' },
+      { id: '42', cat: '42', es: '42' },
+      { id: '43', cat: '43', es: '43' },
+      { id: '44', cat: '44', es: '44' },
+      { id: '45', cat: '45', es: '45' }
+    ];
+
+    const SEVERITIES = [
+      { id: 'low', cat: 'Baixa (revisió pendent)', es: 'Baja (revisión pendiente)', badge: 'bg-amber-100 text-amber-800 border-amber-300' },
+      { id: 'medium', cat: 'Mitjana (limita ús)', es: 'Media (limita uso)', badge: 'bg-orange-100 text-orange-800 border-orange-300' },
+      { id: 'critical', cat: 'Crítica (fora de servei)', es: 'Crítica (fuera de servicio)', badge: 'bg-red-100 text-[#DC2626] border-red-300' }
+    ];
+
+    const I18N = {
+      cat: {
+        subtitle: 'Gestió Forestal en Camp',
+        sidebarMenu: 'Mòduls Operatius',
+        sidebarLegalSub: 'Plataforma digital per a brigades i empreses forestals.',
+        navPartes: 'Parts',
+        navMaquinaria: 'Maquinària',
+        navEpis: 'EPIs',
+        navGerencia: 'Gerència',
+        sidePartes: 'Parts Diaris',
+        sideMaquinaria: 'Maquinària i Flota',
+        sideEpis: 'Lliuraments EPI',
+        sideGerencia: 'Panell Gerència',
+        reportTitle: 'Nou Part Diari',
+        reportFast: '⚡ 30 seg',
+        lblWorker: 'Operari / Brigada',
+        workerPlaceholder: 'Ex: Brigada Vallès 1 — Marc Puig',
+        lblSite: 'Finca / Obra',
+        sitePlaceholder: 'Ex: Franja Urb. Can Prat',
+        lblTask: 'Tipus de tasca',
+        lblHours: 'Hores treballades',
+        lblNotes: 'Notes / Observacions',
+        notesPlaceholder: 'Ex: Obertura de 140m lineals, restes apilades per triturar...',
+        lblPhoto: 'Foto de camp (Opcional)',
+        btnPhoto: 'Afegir foto',
+        btnSubmitReport: 'Guardar Part Diari',
+        recentReports: 'Parts Registrats',
+        noReports: 'Encara no hi ha parts diaris registrats.',
+        deleteBtn: 'Eliminar',
+        fleetTitle: 'Maquinària i Flota',
+        btnAddMachine: 'Afegir equip',
+        filterAll: 'Totes',
+        filterAvailable: 'Operativa',
+        filterInUse: 'En ús',
+        filterBroken: 'Avaria',
+        statusAvailable: 'Operativa',
+        statusInUse: 'En ús',
+        statusBroken: 'Avaria',
+        assignedTo: 'Operari assignat',
+        noOperator: 'Al magatzem / disponible',
+        btnTake: 'Agafar',
+        btnReturn: 'Tornar',
+        btnBreakdown: 'Reportar Avaria',
+        btnEditBreakdown: 'Editar Avaria',
+        btnMarkRepaired: 'Marcar Operativa',
+        epiDeliverTitle: "Registre de Lliurament d'EPI",
+        epiLblWorker: 'Treballador',
+        epiLblItem: 'Material EPI',
+        epiLblSize: 'Talla',
+        epiLblQty: 'Quantitat',
+        epiLblSig: 'Signatura del treballador',
+        btnClearSig: 'Esborrar firma',
+        sigPlaceholder: 'Signa aquí amb el dit o ratolí',
+        btnSubmitEpi: 'Registrar Lliurament Signat',
+        recentDeliveries: 'Justificants Guardats',
+        noDeliveries: 'No hi ha lliuraments registrats.',
+        sizeLabel: 'Talla',
+        qtyLabel: 'Uts',
+        mgmtTitle: 'Panell de Gerència',
+        kpiHours: 'Hores Totals',
+        kpiReports: 'Parts Diaris',
+        kpiBroken: 'Avaries Actives',
+        kpiEpis: 'EPIs Signats',
+        breakdownsTitle: 'Alertes Actives de Maquinària',
+        noBreakdowns: 'Tota la flota està operativa. Sense avaries actives!',
+        chartTitle: 'Hores per Finca / Obra',
+        noChartData: 'Registra parts diaris per veure el desglossament.',
+        activityTitle: 'Activitat Recent',
+        noActivity: 'Sense activitat recent.',
+        actReport: 'Part diari',
+        actEpi: 'EPI signat',
+        actBreakdown: 'Avaria activa',
+        controlsTitle: 'Exportació CSV i Administració',
+        btnExportReports: 'Exportar Parts (CSV)',
+        btnExportFleet: 'Exportar Maquinària (CSV)',
+        btnExportEpis: 'Exportar EPIs (CSV)',
+        btnOpenLegal: 'Avís Legal',
+        btnResetDemo: 'Restaurar dades demo',
+        footerLegal: 'Avís Legal',
+        mCheckoutTitle: 'Agafar equip',
+        mCheckoutLbl: 'Nom de l\'operari',
+        mBreakTitle: 'Reportar Avaria',
+        mBreakSevLbl: 'Gravetat de la incidència',
+        mBreakLbl: 'Descripció mecànica',
+        mBreakPlaceholder: 'Ex: Pèrdua de potència en calent, cadena o filtre obstruït...',
+        mAddTitle: 'Afegir nou equip o vehicle',
+        mAddCode: 'Codi identificador (ex: MOT-03)',
+        mAddName: 'Nom / Model',
+        mAddNamePlaceholder: 'Ex: Motoserra Stihl MS 462',
+        mResetTitle: 'Restaurar dades demo?',
+        mResetDesc: 'Es restabliran els parts diaris, la maquinària i els lliuraments EPI d\'exemple de CalsiForestal.',
+        mDelTitle: 'Eliminar registre?',
+        mDelDesc: 'Aquesta acció eliminarà permanentment el registre seleccionat d\'aquest dispositiu.',
+        legalTitle: 'Avís Legal — Calsi Forestal Tech, S.L.',
+        legalClose: 'Entès / Tancar',
+        cancel: 'Cancel·lar',
+        confirm: 'Confirmar',
+        saveBreakdown: 'Registrar Avaria',
+        saveMachine: 'Guardar Equip',
+        restore: 'Restaurar',
+        close: 'Tancar',
+        toastReportSaved: 'Part diari guardat correctament',
+        toastReportDeleted: 'Part diari eliminat',
+        toastMachineTaken: 'Equip assignat a l\'operari',
+        toastMachineReturned: 'Equip retornat com a operatiu',
+        toastMachineBroken: 'Avaria registrada a l\'equip',
+        toastMachineRepaired: 'Equip marcat novament com a operatiu',
+        toastMachineAdded: 'Nou equip afegit a la flota',
+        toastEpiDelivered: 'Lliurament d\'EPI guardat amb signatura',
+        toastEpiDeleted: 'Justificant EPI eliminat',
+        toastSigRequired: 'Cal la signatura del treballador abans de guardar',
+        toastFieldsRequired: 'Omple tots els camps obligatoris',
+        toastCsvExported: 'Arxiu CSV descarregat correctament',
+        toastDemoReset: 'Dades demo restaurades',
+        csvMetaHeader: 'Generat per CalsiForestal — Propietat de Calsi Forestal Tech, S.L.',
+        csvReportsCols: ['Data', 'Operari / Brigada', 'Finca / Obra', 'Tasca', 'Hores', 'Observacions'],
+        csvFleetCols: ['Codi', 'Equip / Vehicle', 'Estat', 'Operari Assignat', 'Gravetat Avaria', 'Descripció Avaria'],
+        csvEpisCols: ['Data', 'Treballador', 'Material EPI', 'Talla', 'Quantitat', 'Signat']
+      },
+      es: {
+        subtitle: 'Gestión Forestal en Campo',
+        sidebarMenu: 'Módulos Operativos',
+        sidebarLegalSub: 'Plataforma digital para brigadas y empresas forestales.',
+        navPartes: 'Partes',
+        navMaquinaria: 'Maquinaria',
+        navEpis: 'EPIs',
+        navGerencia: 'Gerencia',
+        sidePartes: 'Partes Diarios',
+        sideMaquinaria: 'Maquinaria y Flota',
+        sideEpis: 'Entregas EPI',
+        sideGerencia: 'Panel Gerencia',
+        reportTitle: 'Nuevo Parte Diario',
+        reportFast: '⚡ 30 seg',
+        lblWorker: 'Operario / Brigada',
+        workerPlaceholder: 'Ej: Brigada Vallès 1 — Marc Puig',
+        lblSite: 'Finca / Obra',
+        sitePlaceholder: 'Ej: Franja Urb. Can Prat',
+        lblTask: 'Tipo de tarea',
+        lblHours: 'Horas trabajadas',
+        lblNotes: 'Notas / Observaciones',
+        notesPlaceholder: 'Ej: Apertura de 140m lineales, restos apilados para triturar...',
+        lblPhoto: 'Foto de campo (Opcional)',
+        btnPhoto: 'Añadir foto',
+        btnSubmitReport: 'Guardar Parte Diario',
+        recentReports: 'Partes Registrados',
+        noReports: 'Todavía no hay partes diarios registrados.',
+        deleteBtn: 'Eliminar',
+        fleetTitle: 'Maquinaria y Flota',
+        btnAddMachine: 'Añadir equipo',
+        filterAll: 'Todas',
+        filterAvailable: 'Operativa',
+        filterInUse: 'En uso',
+        filterBroken: 'Avería',
+        statusAvailable: 'Operativa',
+        statusInUse: 'En uso',
+        statusBroken: 'Avería',
+        assignedTo: 'Operario asignado',
+        noOperator: 'En almacén / disponible',
+        btnTake: 'Coger',
+        btnReturn: 'Devolver',
+        btnBreakdown: 'Reportar Avería',
+        btnEditBreakdown: 'Editar Avería',
+        btnMarkRepaired: 'Marcar Operativa',
+        epiDeliverTitle: 'Registro de Entrega de EPI',
+        epiLblWorker: 'Trabajador',
+        epiLblItem: 'Material EPI',
+        epiLblSize: 'Talla',
+        epiLblQty: 'Cantidad',
+        epiLblSig: 'Firma del trabajador',
+        btnClearSig: 'Borrar firma',
+        sigPlaceholder: 'Firma aquí con el dedo o ratón',
+        btnSubmitEpi: 'Registrar Entrega Firmada',
+        recentDeliveries: 'Justificantes Guardados',
+        noDeliveries: 'No hay entregas registradas.',
+        sizeLabel: 'Talla',
+        qtyLabel: 'Uds',
+        mgmtTitle: 'Panel de Gerencia',
+        kpiHours: 'Horas Totales',
+        kpiReports: 'Partes Diarios',
+        kpiBroken: 'Averías Activas',
+        kpiEpis: 'EPIs Firmados',
+        breakdownsTitle: 'Alertas Activas de Maquinaria',
+        noBreakdowns: 'Toda la flota está operativa. ¡Sin averías activas!',
+        chartTitle: 'Horas por Finca / Obra',
+        noChartData: 'Registra partes diarios para ver el desglose.',
+        activityTitle: 'Actividad Reciente',
+        noActivity: 'Sin actividad reciente.',
+        actReport: 'Parte diario',
+        actEpi: 'EPI firmado',
+        actBreakdown: 'Avería activa',
+        controlsTitle: 'Exportación CSV y Administración',
+        btnExportReports: 'Exportar Partes (CSV)',
+        btnExportFleet: 'Exportar Maquinaria (CSV)',
+        btnExportEpis: 'Exportar EPIs (CSV)',
+        btnOpenLegal: 'Aviso Legal',
+        btnResetDemo: 'Restaurar datos demo',
+        footerLegal: 'Aviso Legal',
+        mCheckoutTitle: 'Coger equipo',
+        mCheckoutLbl: 'Nombre del operario',
+        mBreakTitle: 'Reportar Avería',
+        mBreakSevLbl: 'Gravedad de la incidencia',
+        mBreakLbl: 'Descripción mecánica',
+        mBreakPlaceholder: 'Ej: Pérdida de potencia en caliente, cadena o filtro obstruido...',
+        mAddTitle: 'Añadir nuevo equipo o vehículo',
+        mAddCode: 'Código identificador (ej: MOT-03)',
+        mAddName: 'Nombre / Modelo',
+        mAddNamePlaceholder: 'Ej: Motosierra Stihl MS 462',
+        mResetTitle: '¿Restaurar datos demo?',
+        mResetDesc: 'Se restablecerán los partes diarios, la maquinaria y las entregas EPI de ejemplo de CalsiForestal.',
+        mDelTitle: '¿Eliminar registro?',
+        mDelDesc: 'Esta acción eliminará permanentemente el registro seleccionado de este dispositivo.',
+        legalTitle: 'Aviso Legal — Calsi Forestal Tech, S.L.',
+        legalClose: 'Entendido / Cerrar',
+        cancel: 'Cancelar',
+        confirm: 'Confirmar',
+        saveBreakdown: 'Registrar Avería',
+        saveMachine: 'Guardar Equipo',
+        restore: 'Restaurar',
+        close: 'Cerrar',
+        toastReportSaved: 'Parte diario guardado correctamente',
+        toastReportDeleted: 'Parte diario eliminado',
+        toastMachineTaken: 'Equipo asignado al operario',
+        toastMachineReturned: 'Equipo devuelto como operativo',
+        toastMachineBroken: 'Avería registrada en el equipo',
+        toastMachineRepaired: 'Equipo marcado nuevamente como operativo',
+        toastMachineAdded: 'Nuevo equipo añadido a la flota',
+        toastEpiDelivered: 'Entrega de EPI guardada con firma',
+        toastEpiDeleted: 'Justificante EPI eliminado',
+        toastSigRequired: 'Es necesaria la firma del trabajador antes de guardar',
+        toastFieldsRequired: 'Rellena todos los campos obligatorios',
+        toastCsvExported: 'Archivo CSV descargado correctamente',
+        toastDemoReset: 'Datos demo restaurados',
+        csvMetaHeader: 'Generado por CalsiForestal — Propiedad de Calsi Forestal Tech, S.L.',
+        csvReportsCols: ['Fecha', 'Operario / Brigada', 'Finca / Obra', 'Tarea', 'Horas', 'Observaciones'],
+        csvFleetCols: ['Código', 'Equipo / Vehículo', 'Estado', 'Operario Asignado', 'Gravedad Avería', 'Descripción Avería'],
+        csvEpisCols: ['Fecha', 'Trabajador', 'Material EPI', 'Talla', 'Cantidad', 'Firmado']
+      }
+    };
+
+    /* =========================================================================
+       2. INITIAL REALISTIC CATALAN FORESTRY DEMO DATA
+    ========================================================================= */
+    function getDemoSignatureSvg(variant) {
+      // Lightweight inline SVG signatures for initial demo EPI receipts
+      if (variant === 1) {
+        return `<svg viewBox="0 0 220 70" class="w-full h-full" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M18 50 C 26 20, 38 18, 42 46 C 46 32, 58 26, 65 44 C 74 44, 84 22, 92 42 C 102 45, 118 30, 134 38 C 148 42, 170 28, 196 34" /><path d="M35 56 C 80 50, 140 48, 188 50" stroke-width="1.6" opacity="0.65"/></svg>`;
+      }
+      return `<svg viewBox="0 0 220 70" class="w-full h-full" fill="none" stroke="#0F172A" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M24 44 C 34 14, 48 16, 46 50 C 56 36, 70 22, 78 44 C 92 28, 108 32, 118 46 C 132 34, 152 24, 166 42 C 176 44, 188 34, 200 30" /><path d="M26 54 L 170 48" stroke-width="1.5" opacity="0.6"/></svg>`;
+    }
+
+    function getInitialState() {
+      const now = new Date();
+      const todayStr = formatDateTime(now);
+      const yesterday = new Date(now.getTime() - 86400000);
+      const yesterdayStr = formatDateTime(yesterday);
+      const twoDaysAgo = new Date(now.getTime() - 172800000);
+      const twoDaysStr = formatDateTime(twoDaysAgo);
+
+      return {
+        reports: [
+          {
+            id: 'rep-101',
+            date: todayStr,
+            worker: 'Brigada Vallès 1 — Marc Puig',
+            site: 'Franja Urb. Can Prat',
+            taskId: 'franja',
+            hours: 8.0,
+            notes: 'Obertura de franja perimetral de 25m. Retirada de sotabosc i poda baixa en zona nord.',
+            photo: null
+          },
+          {
+            id: 'rep-102',
+            date: yesterdayStr,
+            worker: 'Jordi Serra',
+            site: 'Finca El Pujolet',
+            taskId: 'desbrossada',
+            hours: 7.5,
+            notes: 'Desbrossada selectiva en massa de pi pinyer i condicionament d\'accessos.',
+            photo: null
+          },
+          {
+            id: 'rep-103',
+            date: twoDaysStr,
+            worker: 'Arnau Vidal',
+            site: 'Parc Natural Sant Llorenç - Sector Est',
+            taskId: 'biomassa',
+            hours: 6.5,
+            notes: 'Trituració de restes vegetals al marge de pista principal.',
+            photo: null
+          }
+        ],
+        machines: [
+          {
+            id: 'MOT-01',
+            name: 'Stihl MS 261 (Motoserra)',
+            status: 'in_use',
+            operator: 'Marc Puig',
+            severity: null,
+            issue: null
+          },
+          {
+            id: 'DES-01',
+            name: 'Husqvarna 545RX (Desbrossadora)',
+            status: 'available',
+            operator: null,
+            severity: null,
+            issue: null
+          },
+          {
+            id: 'DES-02',
+            name: 'Stihl FS 461 (Desbrossadora)',
+            status: 'broken',
+            operator: null,
+            severity: 'critical',
+            issue: {
+              cat: 'Pèrdua de potència en calent i embragatge bloquejat. Pendent revisió taller.',
+              es: 'Pérdida de potencia en caliente y embrague bloqueado. Pendiente revisión taller.'
+            }
+          },
+          {
+            id: 'VEH-01',
+            name: 'Land Rover 4x4 Brigada',
+            status: 'in_use',
+            operator: 'Jordi Serra',
+            severity: null,
+            issue: null
+          },
+          {
+            id: 'VEH-02',
+            name: 'Pick-up 4x4 Toyota Hilux',
+            status: 'available',
+            operator: null,
+            severity: null,
+            issue: null
+          },
+          {
+            id: 'TRI-01',
+            name: 'Biotrituradora Timberwolf 230',
+            status: 'available',
+            operator: null,
+            severity: null,
+            issue: null
+          }
+        ],
+        deliveries: [
+          {
+            id: 'epi-201',
+            date: yesterdayStr,
+            worker: 'Marc Puig',
+            itemId: 'pantalons',
+            sizeId: 'M',
+            qty: 1,
+            signatureType: 'svg',
+            signatureVariant: 1,
+            signatureData: null
+          },
+          {
+            id: 'epi-202',
+            date: twoDaysStr,
+            worker: 'Pol Olivé',
+            itemId: 'casc',
+            sizeId: 'unica',
+            qty: 1,
+            signatureType: 'svg',
+            signatureVariant: 2,
+            signatureData: null
+          }
+        ]
+      };
+    }
+
+    /* =========================================================================
+       3. RUNTIME STATE & LOCALSTORAGE PERSISTENCE
+    ========================================================================= */
+    let currentLang = loadLanguage();
+    let state = loadState();
+    let activeTab = 'partes';
+    let fleetFilter = 'all';
+    let reportHours = 8.0;
+    let epiQty = 1;
+    let pendingPhotoDataUrl = null;
+    let activeModalMachineId = null;
+    let pendingDelete = null; // { type: 'report' | 'delivery', id: string }
+
+    // Canvas Signature Pad Variables
+    let sigCanvas = null;
+    let sigCtx = null;
+    let isDrawing = false;
+    let hasSigned = false;
+
+    function loadLanguage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_LANG_KEY);
+        if (saved === 'cat' || saved === 'es') return saved;
+      } catch (err) {
+        console.warn('Language load failed:', err);
+      }
+      return 'cat';
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_STATE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.reports) && Array.isArray(parsed.machines) && Array.isArray(parsed.deliveries)) {
+            return parsed;
+          }
+        }
+      } catch (err) {
+        console.warn('State load failed, using demo defaults:', err);
+      }
+      return getInitialState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(state));
+      } catch (err) {
+        console.warn('Could not persist state to localStorage:', err);
+      }
+    }
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || key;
+    }
+
+    function formatDateTime(d) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /* =========================================================================
+       4. LANGUAGE SWITCHING & FULL UI TRANSLATION
+    ========================================================================= */
+    function setLanguage(lang) {
+      currentLang = lang;
+      try {
+        localStorage.setItem(STORAGE_LANG_KEY, lang);
+      } catch (err) {
+        console.warn('Could not save language:', err);
+      }
+      applyTranslations();
+      renderAll();
+    }
+
+    function applyTranslations() {
+      document.documentElement.lang = currentLang === 'cat' ? 'ca' : 'es';
+
+      // Toggle Pill Styling (CAT | ES)
+      const btnCat = document.getElementById('btn-lang-cat');
+      const btnEs = document.getElementById('btn-lang-es');
+      if (currentLang === 'cat') {
+        btnCat.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-white text-[#1B4332] shadow-sm transition-all';
+        btnEs.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold text-emerald-200 hover:text-white transition-all';
+      } else {
+        btnEs.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-white text-[#1B4332] shadow-sm transition-all';
+        btnCat.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold text-emerald-200 hover:text-white transition-all';
+      }
+
+      // Static text ID mappings
+      const textMap = {
+        'header-subtitle': 'subtitle',
+        't-sidebar-menu': 'sidebarMenu',
+        't-sidebar-legal-sub': 'sidebarLegalSub',
+        't-sidebar-legal-btn': 'footerLegal',
+        't-nav-partes': 'navPartes',
+        't-nav-maquinaria': 'navMaquinaria',
+        't-nav-epis': 'navEpis',
+        't-nav-gerencia': 'navGerencia',
+        't-side-partes': 'sidePartes',
+        't-side-maquinaria': 'sideMaquinaria',
+        't-side-epis': 'sideEpis',
+        't-side-gerencia': 'sideGerencia',
+        't-report-fast': 'reportFast',
+        't-lbl-worker': 'lblWorker',
+        't-lbl-site': 'lblSite',
+        't-lbl-task': 'lblTask',
+        't-lbl-hours': 'lblHours',
+        't-lbl-notes': 'lblNotes',
+        't-lbl-photo': 'lblPhoto',
+        't-btn-photo': 'btnPhoto',
+        't-recent-reports': 'recentReports',
+        't-fleet-title': 'fleetTitle',
+        't-btn-add-machine': 'btnAddMachine',
+        't-epi-lbl-worker': 'epiLblWorker',
+        't-epi-lbl-item': 'epiLblItem',
+        't-epi-lbl-size': 'epiLblSize',
+        't-epi-lbl-qty': 'epiLblQty',
+        't-epi-lbl-sig': 'epiLblSig',
+        't-btn-clear-sig': 'btnClearSig',
+        'sig-placeholder': 'sigPlaceholder',
+        't-recent-deliveries': 'recentDeliveries',
+        't-mgmt-title': 'mgmtTitle',
+        't-kpi-hours': 'kpiHours',
+        't-kpi-reports': 'kpiReports',
+        't-kpi-broken': 'kpiBroken',
+        't-kpi-epis': 'kpiEpis',
+        't-chart-title': 'chartTitle',
+        't-activity-title': 'activityTitle',
+        't-controls-title': 'controlsTitle',
+        't-btn-export-reports': 'btnExportReports',
+        't-btn-export-fleet': 'btnExportFleet',
+        't-btn-export-epis': 'btnExportEpis',
+        't-btn-open-legal': 'btnOpenLegal',
+        't-btn-reset-demo': 'btnResetDemo',
+        't-footer-legal': 'footerLegal',
+        't-m-checkout-title': 'mCheckoutTitle',
+        't-m-checkout-lbl': 'mCheckoutLbl',
+        't-m-break-title': 'mBreakTitle',
+        't-m-break-sev-lbl': 'mBreakSevLbl',
+        't-m-break-lbl': 'mBreakLbl',
+        't-m-add-title': 'mAddTitle',
+        't-m-add-code': 'mAddCode',
+        't-m-add-name': 'mAddName',
+        't-m-reset-title': 'mResetTitle',
+        't-m-reset-desc': 'mResetDesc',
+        't-m-del-title': 'mDelTitle',
+        't-m-del-desc': 'mDelDesc',
+        't-legal-title': 'legalTitle',
+        't-legal-close': 'legalClose',
+        't-m-cancel-1': 'cancel',
+        't-m-cancel-2': 'cancel',
+        't-m-cancel-3': 'cancel',
+        't-m-cancel-4': 'cancel',
+        't-m-cancel-5': 'cancel',
+        't-m-confirm-1': 'confirm',
+        't-m-confirm-2': 'saveBreakdown',
+        't-m-confirm-3': 'saveMachine',
+        't-m-confirm-4': 'restore',
+        't-m-confirm-5': 'deleteBtn',
+        't-m-close-img': 'close'
+      };
+
+      for (const [id, key] of Object.entries(textMap)) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = t(key);
+      }
+
+      // Compound elements with inner spans
+      document.querySelector('#t-report-title span:last-child').textContent = t('reportTitle');
+      document.querySelector('#t-btn-submit-report span').textContent = t('btnSubmitReport');
+      document.querySelector('#t-epi-deliver-title span:last-child').textContent = t('epiDeliverTitle');
+      document.querySelector('#t-btn-submit-epi span').textContent = t('btnSubmitEpi');
+      document.querySelector('#t-breakdowns-title span:last-child').textContent = t('breakdownsTitle');
+
+      // Placeholders
+      document.getElementById('rep-worker').placeholder = t('workerPlaceholder');
+      document.getElementById('rep-site').placeholder = t('sitePlaceholder');
+      document.getElementById('rep-notes').placeholder = t('notesPlaceholder');
+      document.getElementById('epi-worker').placeholder = t('workerPlaceholder');
+      document.getElementById('checkout-worker-input').placeholder = t('workerPlaceholder');
+      document.getElementById('breakdown-issue-input').placeholder = t('mBreakPlaceholder');
+      document.getElementById('new-machine-name').placeholder = t('mAddNamePlaceholder');
+
+      // Populate dropdowns & datalists
+      populateControls();
+      renderLegalContent();
+    }
+
+    function populateControls() {
+      const fillSelect = (id, list, getVal, getLabel) => {
+        const sel = document.getElementById(id);
+        if (!sel) return;
+        const prev = sel.value;
+        sel.innerHTML = list.map(item => `<option value="${escapeHtml(getVal(item))}">${escapeHtml(getLabel(item))}</option>`).join('');
+        if (prev && [...sel.options].some(o => o.value === prev)) sel.value = prev;
+      };
+
+      fillSelect('rep-task', TASKS, tk => tk.id, tk => tk[currentLang]);
+      fillSelect('epi-item', EPI_CATALOG, it => it.id, it => it[currentLang]);
+      fillSelect('epi-size', EPI_SIZES, sz => sz.id, sz => sz[currentLang]);
+      fillSelect('breakdown-severity-select', SEVERITIES, sv => sv.id, sv => sv[currentLang]);
+
+      // Datalists for fast autocomplete
+      document.getElementById('workers-datalist').innerHTML = DEFAULT_WORKERS
+        .map(w => `<option value="${escapeHtml(w)}"></option>`).join('');
+      document.getElementById('sites-datalist').innerHTML = DEFAULT_SITES
+        .map(s => `<option value="${escapeHtml(s)}"></option>`).join('');
+
+      // Quick-fill Site Pills in Module 1
+      document.getElementById('quick-site-pills').innerHTML = DEFAULT_SITES.map(site => `
+        <button type="button" onclick="selectQuickSite('${escapeHtml(site)}')"
+          class="shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-[#E8F0EC] text-[#1B4332] hover:bg-emerald-200/70 active:scale-95 border border-emerald-900/10 transition-all">
+          📍 ${escapeHtml(site)}
+        </button>
+      `).join('');
+    }
+
+    function selectQuickSite(siteName) {
+      document.getElementById('rep-site').value = siteName;
+    }
+
+    function renderLegalContent() {
+      const el = document.getElementById('legal-content');
+      if (currentLang === 'cat') {
+        el.innerHTML = `
+          <div class="bg-[#E8F0EC] border border-emerald-900/15 rounded-xl p-3.5 space-y-1">
+            <p class="font-extrabold text-[#1B4332]">Titular de l'aplicació</p>
+            <p><strong>Raó social:</strong> Calsi Forestal Tech, S.L.</p>
+            <p><strong>Marca comercial:</strong> CalsiForestal</p>
+            <p><strong>Àmbit d'activitat:</strong> Solucions digitals i programari de gestió operativa per al sector forestal i mediambiental.</p>
+          </div>
+          <div>
+            <p class="font-extrabold text-slate-900 mb-1">Propietat Intel·lectual</p>
+            <p>Tots els drets sobre el nom comercial <strong>CalsiForestal</strong>, el disseny, el codi font i la interfície d'aquesta plataforma pertanyen exclusivament a <strong>Calsi Forestal Tech, S.L.</strong></p>
+          </div>
+          <div>
+            <p class="font-extrabold text-slate-900 mb-1">Exempció de responsabilitat — Versió Demo</p>
+            <p>Aquesta aplicació web és una <strong>demostració interactiva</strong>. Les dades introduïdes (parts diaris, avaries, fotografies i signatures d'EPI) s'emmagatzemen únicament de forma local al navegador del dispositiu mitjançant <code>localStorage</code> i no s'envien a cap servidor extern. Les empreses, obres i operaris precarregats són dades fictícies amb finalitat demostrativa.</p>
+          </div>
+        `;
+      } else {
+        el.innerHTML = `
+          <div class="bg-[#E8F0EC] border border-emerald-900/15 rounded-xl p-3.5 space-y-1">
+            <p class="font-extrabold text-[#1B4332]">Titular de la aplicación</p>
+            <p><strong>Razón social:</strong> Calsi Forestal Tech, S.L.</p>
+            <p><strong>Marca comercial:</strong> CalsiForestal</p>
+            <p><strong>Actividad:</strong> Soluciones digitales y software de gestión operativa para el sector forestal y medioambiental.</p>
+          </div>
+          <div>
+            <p class="font-extrabold text-slate-900 mb-1">Propiedad Intelectual</p>
+            <p>Todos los derechos sobre la marca comercial <strong>CalsiForestal</strong>, el diseño, el código fuente y la interfaz de esta plataforma pertenecen exclusivamente a <strong>Calsi Forestal Tech, S.L.</strong></p>
+          </div>
+          <div>
+            <p class="font-extrabold text-slate-900 mb-1">Exención de responsabilidad — Versión Demo</p>
+            <p>Esta aplicación web es una <strong>demostración interactiva</strong>. Los datos introducidos (partes diarios, averías, fotografías y firmas de EPI) se almacenan únicamente de forma local en el navegador del dispositivo mediante <code>localStorage</code> y no se envían a ningún servidor externo. Las fincas, obras y operarios precargados son ficticios con finalidad demostrativa.</p>
+          </div>
+        `;
+      }
+    }
+
+    /* =========================================================================
+       5. NAVIGATION (MOBILE BOTTOM BAR + DESKTOP SIDEBAR)
+    ========================================================================= */
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const tabs = ['partes', 'maquinaria', 'epis', 'gerencia'];
+
+      tabs.forEach(tb => {
+        const sec = document.getElementById(`tab-${tb}`);
+        const navBtn = document.getElementById(`nav-${tb}`);
+        const sideBtn = document.getElementById(`side-${tb}`);
+        const isActive = tb === tabName;
+
+        sec.classList.toggle('hidden', !isActive);
+
+        // Mobile Bottom Nav active state
+        if (navBtn) {
+          navBtn.className = isActive
+            ? 'flex flex-col items-center justify-center gap-1 text-[#1B4332] bg-[#E8F0EC]/70 border-t-2 border-[#1B4332] transition-colors'
+            : 'flex flex-col items-center justify-center gap-1 text-slate-400 hover:text-slate-600 transition-colors';
+        }
+
+        // Desktop Sidebar active state
+        if (sideBtn) {
+          sideBtn.className = isActive
+            ? 'w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-extrabold text-sm bg-[#1B4332] text-white shadow-sm transition-all text-left'
+            : 'w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-bold text-sm text-slate-600 hover:bg-[#E8F0EC] hover:text-[#1B4332] transition-all text-left';
+        }
+      });
+
+      if (tabName === 'epis') {
+        requestAnimationFrame(() => resizeSignatureCanvas());
+      }
+      if (tabName === 'gerencia') {
+        renderManagement();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /* =========================================================================
+       6. MODULE 1: DAILY WORK REPORTS (PARTS DIARIS / PARTES DIARIOS)
+    ========================================================================= */
+    function adjustHours(delta) {
+      reportHours = Math.max(0.5, Math.min(24, Math.round((reportHours + delta) * 2) / 2));
+      document.getElementById('rep-hours-display').textContent = reportHours.toFixed(1);
+    }
+
+    function handlePhotoSelect(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      try {
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const img = new Image();
+          img.onload = function () {
+            // Compress thumbnail to keep localStorage fast and lightweight
+            const maxDim = 560;
+            let w = img.width;
+            let h = img.height;
+            if (w > h && w > maxDim) { h = (h * maxDim) / w; w = maxDim; }
+            else if (h > maxDim) { w = (w * maxDim) / h; h = maxDim; }
+
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = w;
+            offCanvas.height = h;
+            offCanvas.getContext('2d').drawImage(img, 0, 0, w, h);
+            pendingPhotoDataUrl = offCanvas.toDataURL('image/jpeg', 0.7);
+
+            document.getElementById('rep-photo-preview').src = pendingPhotoDataUrl;
+            document.getElementById('rep-photo-preview-wrap').classList.remove('hidden');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      } catch (err) {
+        console.error('Error reading photo:', err);
+      }
+    }
+
+    function clearPhoto() {
+      pendingPhotoDataUrl = null;
+      document.getElementById('rep-photo-input').value = '';
+      document.getElementById('rep-photo-preview-wrap').classList.add('hidden');
+    }
+
+    document.getElementById('report-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const worker = document.getElementById('rep-worker').value.trim();
+      const site = document.getElementById('rep-site').value.trim();
+      const taskId = document.getElementById('rep-task').value;
+      const notes = document.getElementById('rep-notes').value.trim();
+
+      if (!worker || !site) {
+        showToast(t('toastFieldsRequired'), 'warning');
+        return;
+      }
+
+      const newReport = {
+        id: 'rep-' + Date.now(),
+        date: formatDateTime(new Date()),
+        worker,
+        site,
+        taskId,
+        hours: reportHours,
+        notes,
+        photo: pendingPhotoDataUrl
+      };
+
+      state.reports.unshift(newReport);
+      saveState();
+
+      // Clear notes & photo; keep worker name for convenience on consecutive logs
+      document.getElementById('rep-notes').value = '';
+      reportHours = 8.0;
+      document.getElementById('rep-hours-display').textContent = '8.0';
+      clearPhoto();
+
+      renderReports();
+      renderManagement();
+      showToast(t('toastReportSaved'), 'success');
+    });
+
+    function renderReports() {
+      const container = document.getElementById('reports-list');
+      document.getElementById('reports-count-badge').textContent = state.reports.length;
+
+      if (!state.reports.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-slate-500 text-sm font-medium border border-slate-200">${t('noReports')}</div>`;
+        return;
+      }
+
+      container.innerHTML = state.reports.map(r => {
+        const taskObj = TASKS.find(tk => tk.id === r.taskId);
+        const taskLabel = taskObj ? taskObj[currentLang] : r.taskId;
+        return `
+          <article class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <span class="inline-block text-[11px] font-extrabold uppercase tracking-wide px-2.5 py-0.5 rounded-full bg-[#E8F0EC] text-[#1B4332] mb-1">
+                  ${escapeHtml(taskLabel)}
+                </span>
+                <h4 class="font-extrabold text-slate-900 text-base leading-snug break-words">${escapeHtml(r.site)}</h4>
+                <p class="text-xs font-semibold text-slate-500 mt-0.5">${escapeHtml(r.worker)} · ${escapeHtml(r.date)}</p>
+              </div>
+              <div class="flex flex-col items-end gap-1.5 shrink-0">
+                <div class="bg-[#E8F0EC] border border-emerald-900/15 px-3 py-1 rounded-xl">
+                  <span class="text-base font-extrabold text-[#1B4332]">${Number(r.hours).toFixed(1)}h</span>
+                </div>
+                <button type="button" onclick="requestDelete('report', '${r.id}')" class="text-[11px] font-bold text-slate-400 hover:text-[#DC2626] flex items-center gap-1 transition-colors">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                  <span>${t('deleteBtn')}</span>
+                </button>
+              </div>
+            </div>
+            ${r.notes ? `<p class="text-sm text-slate-700 bg-[#F5F7F5] p-3 rounded-xl border border-slate-200/70 leading-relaxed">${escapeHtml(r.notes)}</p>` : ''}
+            ${r.photo ? `
+              <div class="pt-0.5">
+                <img src="${r.photo}" onclick="openPhotoLightbox('${r.id}')" alt="Foto"
+                  class="w-20 h-20 object-cover rounded-xl border-2 border-[#E8F0EC] cursor-pointer hover:opacity-90 transition-opacity shadow-xs" />
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+       7. MODULE 2: MACHINERY & FLEET (MAQUINÀRIA I FLOTA)
+    ========================================================================= */
+    function setFleetFilter(filterId) {
+      fleetFilter = filterId;
+      renderFleet();
+    }
+
+    function renderFleet() {
+      const counts = {
+        all: state.machines.length,
+        available: state.machines.filter(m => m.status === 'available').length,
+        in_use: state.machines.filter(m => m.status === 'in_use').length,
+        broken: state.machines.filter(m => m.status === 'broken').length
+      };
+
+      const filters = [
+        { id: 'all', label: t('filterAll'), count: counts.all },
+        { id: 'available', label: t('filterAvailable'), count: counts.available },
+        { id: 'in_use', label: t('filterInUse'), count: counts.in_use },
+        { id: 'broken', label: t('filterBroken'), count: counts.broken }
+      ];
+
+      document.getElementById('fleet-filters').innerHTML = filters.map(f => {
+        const active = fleetFilter === f.id;
+        return `
+          <button type="button" onclick="setFleetFilter('${f.id}')" class="shrink-0 px-3.5 py-2 rounded-full text-xs font-extrabold border transition-all flex items-center gap-1.5 ${
+            active
+              ? 'bg-[#1B4332] text-white border-[#1B4332] shadow-sm'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-[#E8F0EC]'
+          }">
+            <span>${f.label}</span>
+            <span class="px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}">${f.count}</span>
+          </button>
+        `;
+      }).join('');
+
+      const list = state.machines.filter(m => fleetFilter === 'all' || m.status === fleetFilter);
+      const container = document.getElementById('fleet-list');
+
+      container.innerHTML = list.map(m => {
+        let statusBadge = 'bg-[#E8F0EC] text-[#1B4332] border border-emerald-800/15';
+        let statusLabel = t('statusAvailable');
+        let cardBorder = 'border-slate-200/90';
+
+        if (m.status === 'in_use') {
+          statusBadge = 'bg-amber-100 text-[#D97706] border border-amber-300';
+          statusLabel = t('statusInUse');
+        } else if (m.status === 'broken') {
+          statusBadge = 'bg-red-100 text-[#DC2626] border border-red-300';
+          statusLabel = t('statusBroken');
+          cardBorder = 'border-red-300 ring-1 ring-red-100';
+        }
+
+        const issueText = m.issue
+          ? (typeof m.issue === 'object' ? m.issue[currentLang] : m.issue)
+          : '';
+
+        const sevObj = SEVERITIES.find(s => s.id === m.severity) || SEVERITIES[1];
+
+        return `
+          <article class="bg-white rounded-2xl p-4 border ${cardBorder} shadow-sm space-y-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <span class="text-[11px] font-extrabold text-slate-400 tracking-wider uppercase">${escapeHtml(m.id)}</span>
+                <h4 class="font-extrabold text-slate-900 text-base leading-snug">${escapeHtml(m.name)}</h4>
+                <p class="text-xs font-semibold mt-1 ${m.operator ? 'text-[#D97706]' : 'text-slate-500'}">
+                  ${m.operator ? `👤 ${t('assignedTo')}: ${escapeHtml(m.operator)}` : t('noOperator')}
+                </p>
+              </div>
+              <span class="shrink-0 text-xs font-extrabold px-2.5 py-1 rounded-full ${statusBadge}">
+                ${statusLabel}
+              </span>
+            </div>
+
+            ${m.status === 'broken' ? `
+              <div class="bg-red-50 border border-red-200 rounded-xl p-3 space-y-1.5">
+                <span class="inline-block text-[10px] font-extrabold uppercase tracking-wide px-2 py-0.5 rounded-full border ${sevObj.badge}">
+                  ⚠️ ${escapeHtml(sevObj[currentLang])}
+                </span>
+                <p class="text-xs font-semibold text-red-900 leading-relaxed">${escapeHtml(issueText)}</p>
+              </div>
+            ` : ''}
+
+            <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+              ${m.status === 'available' ? `
+                <button type="button" onclick="openCheckoutModal('${escapeHtml(m.id)}')"
+                  class="py-2.5 rounded-xl bg-[#1B4332] hover:bg-[#2D6A4F] text-white text-xs font-extrabold active:scale-95 transition-all">
+                  ${t('btnTake')}
+                </button>
+              ` : m.status === 'in_use' ? `
+                <button type="button" onclick="returnMachine('${escapeHtml(m.id)}')"
+                  class="py-2.5 rounded-xl bg-[#E8F0EC] hover:bg-emerald-200/70 border border-emerald-900/15 text-[#1B4332] text-xs font-extrabold active:scale-95 transition-all">
+                  ↩ ${t('btnReturn')}
+                </button>
+              ` : `
+                <button type="button" onclick="markRepaired('${escapeHtml(m.id)}')"
+                  class="py-2.5 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-extrabold active:scale-95 transition-all">
+                  ✓ ${t('btnMarkRepaired')}
+                </button>
+              `}
+
+              <button type="button" onclick="openBreakdownModal('${escapeHtml(m.id)}')"
+                class="py-2.5 rounded-xl ${m.status === 'broken' ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 hover:bg-amber-100 border border-amber-300/80 text-[#D97706]'} text-xs font-extrabold active:scale-95 transition-all">
+                ⚠️ ${m.status === 'broken' ? t('btnEditBreakdown') : t('btnBreakdown')}
+              </button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openCheckoutModal(machineId) {
+      activeModalMachineId = machineId;
+      const m = state.machines.find(x => x.id === machineId);
+      if (!m) return;
+      document.getElementById('checkout-machine-name').textContent = `${m.id} — ${m.name}`;
+      document.getElementById('checkout-worker-input').value = '';
+      showModal('modal-checkout');
+    }
+
+    function confirmCheckout() {
+      const operator = document.getElementById('checkout-worker-input').value.trim();
+      if (!operator) {
+        showToast(t('toastFieldsRequired'), 'warning');
+        return;
+      }
+      const m = state.machines.find(x => x.id === activeModalMachineId);
+      if (m) {
+        m.status = 'in_use';
+        m.operator = operator;
+        m.severity = null;
+        m.issue = null;
+        saveState();
+        renderFleet();
+        renderManagement();
+        showToast(t('toastMachineTaken'), 'success');
+      }
+      closeAllModals();
+    }
+
+    function returnMachine(machineId) {
+      const m = state.machines.find(x => x.id === machineId);
+      if (!m) return;
+      m.status = 'available';
+      m.operator = null;
+      saveState();
+      renderFleet();
+      renderManagement();
+      showToast(t('toastMachineReturned'), 'success');
+    }
+
+    function openBreakdownModal(machineId) {
+      activeModalMachineId = machineId;
+      const m = state.machines.find(x => x.id === machineId);
+      if (!m) return;
+      document.getElementById('breakdown-machine-name').textContent = `${m.id} — ${m.name}`;
+      document.getElementById('breakdown-severity-select').value = m.severity || 'medium';
+      const existingIssue = m.issue ? (typeof m.issue === 'object' ? m.issue[currentLang] : m.issue) : '';
+      document.getElementById('breakdown-issue-input').value = existingIssue;
+      showModal('modal-breakdown');
+    }
+
+    function confirmBreakdown() {
+      const desc = document.getElementById('breakdown-issue-input').value.trim();
+      const severity = document.getElementById('breakdown-severity-select').value;
+      if (!desc) {
+        showToast(t('toastFieldsRequired'), 'warning');
+        return;
+      }
+      const m = state.machines.find(x => x.id === activeModalMachineId);
+      if (m) {
+        m.status = 'broken';
+        m.operator = null;
+        m.severity = severity;
+        m.issue = desc;
+        saveState();
+        renderFleet();
+        renderManagement();
+        showToast(t('toastMachineBroken'), 'warning');
+      }
+      closeAllModals();
+    }
+
+    function markRepaired(machineId) {
+      const m = state.machines.find(x => x.id === machineId);
+      if (!m) return;
+      m.status = 'available';
+      m.operator = null;
+      m.severity = null;
+      m.issue = null;
+      saveState();
+      renderFleet();
+      renderManagement();
+      showToast(t('toastMachineRepaired'), 'success');
+    }
+
+    function openAddMachineModal() {
+      document.getElementById('new-machine-code').value = '';
+      document.getElementById('new-machine-name').value = '';
+      showModal('modal-add-machine');
+    }
+
+    function confirmAddMachine() {
+      const code = document.getElementById('new-machine-code').value.trim().toUpperCase();
+      const name = document.getElementById('new-machine-name').value.trim();
+      if (!code || !name) {
+        showToast(t('toastFieldsRequired'), 'warning');
+        return;
+      }
+      state.machines.unshift({
+        id: code,
+        name,
+        status: 'available',
+        operator: null,
+        severity: null,
+        issue: null
+      });
+      saveState();
+      renderFleet();
+      renderManagement();
+      closeAllModals();
+      showToast(t('toastMachineAdded'), 'success');
+    }
+
+    /* =========================================================================
+       8. MODULE 3: PPE DELIVERIES & HTML5 SIGNATURE PAD (LLIURAMENTS EPI)
+    ========================================================================= */
+    function initSignaturePad() {
+      sigCanvas = document.getElementById('signature-canvas');
+      sigCtx = sigCanvas.getContext('2d');
+
+      const getCoords = (e) => {
+        const rect = sigCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: clientX - rect.left, y: clientY - rect.top };
+      };
+
+      const startStroke = (e) => {
+        if (e.cancelable) e.preventDefault();
+        isDrawing = true;
+        hasSigned = true;
+        document.getElementById('sig-placeholder').classList.add('hidden');
+        const pt = getCoords(e);
+        sigCtx.beginPath();
+        sigCtx.moveTo(pt.x, pt.y);
+      };
+
+      const moveStroke = (e) => {
+        if (!isDrawing) return;
+        if (e.cancelable) e.preventDefault();
+        const pt = getCoords(e);
+        sigCtx.lineWidth = 2.6;
+        sigCtx.lineCap = 'round';
+        sigCtx.lineJoin = 'round';
+        sigCtx.strokeStyle = '#0F172A';
+        sigCtx.lineTo(pt.x, pt.y);
+        sigCtx.stroke();
+      };
+
+      const endStroke = () => {
+        isDrawing = false;
+      };
+
+      sigCanvas.addEventListener('mousedown', startStroke);
+      sigCanvas.addEventListener('mousemove', moveStroke);
+      window.addEventListener('mouseup', endStroke);
+
+      sigCanvas.addEventListener('touchstart', startStroke, { passive: false });
+      sigCanvas.addEventListener('touchmove', moveStroke, { passive: false });
+      sigCanvas.addEventListener('touchend', endStroke);
+
+      window.addEventListener('resize', () => {
+        if (activeTab === 'epis') resizeSignatureCanvas();
+      });
+    }
+
+    function resizeSignatureCanvas() {
+      if (!sigCanvas || sigCanvas.offsetWidth === 0) return;
+      const ratio = Math.max(window.devicePixelRatio || 1, 1);
+      const targetW = Math.floor(sigCanvas.offsetWidth * ratio);
+      const targetH = Math.floor(sigCanvas.offsetHeight * ratio);
+
+      // Avoid clearing an active signature if size hasn't actually changed
+      if (sigCanvas.width === targetW && sigCanvas.height === targetH) return;
+
+      sigCanvas.width = targetW;
+      sigCanvas.height = targetH;
+      sigCtx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      hasSigned = false;
+      document.getElementById('sig-placeholder').classList.remove('hidden');
+    }
+
+    function clearSignature() {
+      if (!sigCanvas || !sigCtx) return;
+      sigCtx.save();
+      sigCtx.setTransform(1, 0, 0, 1, 0, 0);
+      sigCtx.clearRect(0, 0, sigCanvas.width, sigCanvas.height);
+      sigCtx.restore();
+      hasSigned = false;
+      document.getElementById('sig-placeholder').classList.remove('hidden');
+    }
+
+    function adjustEpiQty(delta) {
+      epiQty = Math.max(1, Math.min(20, epiQty + delta));
+      document.getElementById('epi-qty-display').textContent = epiQty;
+    }
+
+    document.getElementById('epi-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      const worker = document.getElementById('epi-worker').value.trim();
+      const itemId = document.getElementById('epi-item').value;
+      const sizeId = document.getElementById('epi-size').value;
+
+      if (!worker) {
+        showToast(t('toastFieldsRequired'), 'warning');
+        return;
+      }
+      if (!hasSigned) {
+        showToast(t('toastSigRequired'), 'warning');
+        return;
+      }
+
+      const signatureData = sigCanvas.toDataURL('image/png');
+
+      state.deliveries.unshift({
+        id: 'epi-' + Date.now(),
+        date: formatDateTime(new Date()),
+        worker,
+        itemId,
+        sizeId,
+        qty: epiQty,
+        signatureType: 'canvas',
+        signatureVariant: null,
+        signatureData
+      });
+
+      saveState();
+
+      // Reset form controls
+      epiQty = 1;
+      document.getElementById('epi-qty-display').textContent = '1';
+      clearSignature();
+
+      renderDeliveries();
+      renderManagement();
+      showToast(t('toastEpiDelivered'), 'success');
+    });
+
+    function renderDeliveries() {
+      const container = document.getElementById('deliveries-list');
+      document.getElementById('deliveries-count-badge').textContent = state.deliveries.length;
+
+      if (!state.deliveries.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-slate-500 text-sm font-medium border border-slate-200">${t('noDeliveries')}</div>`;
+        return;
+      }
+
+      container.innerHTML = state.deliveries.map(d => {
+        const itemObj = EPI_CATALOG.find(i => i.id === d.itemId);
+        const itemLabel = itemObj ? itemObj[currentLang] : d.itemId;
+        const sizeObj = EPI_SIZES.find(s => s.id === d.sizeId);
+        const sizeLabel = sizeObj ? sizeObj[currentLang] : d.sizeId;
+
+        const sigPreviewHtml = d.signatureType === 'svg'
+          ? `<div onclick="openSignatureLightbox('${d.id}')" class="w-24 h-12 bg-[#F5F7F5] border border-slate-200 rounded-xl p-1 cursor-pointer shrink-0 hover:border-[#2D6A4F] transition-colors">${getDemoSignatureSvg(d.signatureVariant)}</div>`
+          : `<img src="${d.signatureData}" onclick="openSignatureLightbox('${d.id}')" alt="Firma" class="w-24 h-12 object-contain bg-[#F5F7F5] border border-slate-200 rounded-xl p-1 cursor-pointer shrink-0 hover:border-[#2D6A4F] transition-colors" />`;
+
+        return `
+          <article class="bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm flex items-center justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <p class="font-extrabold text-slate-900 text-sm leading-snug">${escapeHtml(d.qty)}× ${escapeHtml(itemLabel)}</p>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <span class="font-bold text-[#1B4332] bg-[#E8F0EC] px-2 py-0.5 rounded-md">${t('sizeLabel')}: ${escapeHtml(sizeLabel)}</span>
+                <span class="font-semibold text-slate-600">${escapeHtml(d.worker)}</span>
+              </div>
+              <div class="flex items-center gap-3 pt-0.5">
+                <span class="text-[11px] font-medium text-slate-400">${escapeHtml(d.date)}</span>
+                <button type="button" onclick="requestDelete('delivery', '${d.id}')" class="text-[11px] font-bold text-slate-400 hover:text-[#DC2626] transition-colors">
+                  ${t('deleteBtn')}
+                </button>
+              </div>
+            </div>
+            ${sigPreviewHtml}
+          </article>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+       9. MODULE 4: MANAGEMENT PANEL & UTF-8 BOM CSV EXPORTS (PANELL GERÈNCIA)
+    ========================================================================= */
+    function renderManagement() {
+      const totalHours = state.reports.reduce((acc, r) => acc + Number(r.hours || 0), 0);
+      const brokenMachines = state.machines.filter(m => m.status === 'broken');
+
+      document.getElementById('kpi-val-hours').textContent = `${totalHours.toFixed(1)}h`;
+      document.getElementById('kpi-val-reports').textContent = state.reports.length;
+      document.getElementById('kpi-val-broken').textContent = brokenMachines.length;
+      document.getElementById('kpi-val-epis').textContent = state.deliveries.length;
+
+      // Highlight breakdown KPI card when active alerts exist
+      const brokenCard = document.getElementById('kpi-card-broken');
+      const brokenVal = document.getElementById('kpi-val-broken');
+      if (brokenMachines.length > 0) {
+        brokenCard.className = 'bg-red-50 rounded-2xl p-4 border border-red-300 shadow-sm';
+        brokenVal.className = 'text-2xl font-extrabold text-[#DC2626] mt-1';
+      } else {
+        brokenCard.className = 'bg-white rounded-2xl p-4 border border-slate-200/90 shadow-sm';
+        brokenVal.className = 'text-2xl font-extrabold text-slate-900 mt-1';
+      }
+
+      // Active Machinery Breakdown Alerts
+      const breakEl = document.getElementById('mgmt-breakdowns-list');
+      if (!brokenMachines.length) {
+        breakEl.innerHTML = `<p class="text-sm text-[#1B4332] bg-[#E8F0EC] border border-emerald-900/15 p-3.5 rounded-xl font-bold">✅ ${t('noBreakdowns')}</p>`;
+      } else {
+        breakEl.innerHTML = brokenMachines.map(m => {
+          const issueText = m.issue ? (typeof m.issue === 'object' ? m.issue[currentLang] : m.issue) : '';
+          const sevObj = SEVERITIES.find(s => s.id === m.severity) || SEVERITIES[1];
+          return `
+            <div class="bg-red-50 border border-red-200 rounded-xl p-3.5 space-y-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <p class="text-xs font-extrabold text-[#DC2626]">${escapeHtml(m.id)} · ${escapeHtml(m.name)}</p>
+                  <p class="text-sm text-slate-800 font-semibold mt-0.5">${escapeHtml(issueText)}</p>
+                </div>
+                <span class="shrink-0 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full border ${sevObj.badge}">
+                  ${escapeHtml(sevObj[currentLang])}
+                </span>
+              </div>
+              <button type="button" onclick="markRepaired('${escapeHtml(m.id)}')"
+                class="w-full py-2.5 rounded-xl bg-[#2D6A4F] hover:bg-[#1B4332] text-white text-xs font-extrabold active:scale-[0.99] transition-all">
+                ✓ ${t('btnMarkRepaired')}
+              </button>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Hours by Work Site Horizontal Bars
+      const hoursBySite = {};
+      state.reports.forEach(r => {
+        hoursBySite[r.site] = (hoursBySite[r.site] || 0) + Number(r.hours || 0);
+      });
+
+      const chartEl = document.getElementById('site-hours-chart');
+      const entries = Object.entries(hoursBySite).sort((a, b) => b[1] - a[1]);
+      if (!entries.length) {
+        chartEl.innerHTML = `<p class="text-sm text-slate-500">${t('noChartData')}</p>`;
+      } else {
+        chartEl.innerHTML = entries.map(([site, hrs]) => {
+          const pct = totalHours > 0 ? Math.round((hrs / totalHours) * 100) : 0;
+          return `
+            <div>
+              <div class="flex justify-between text-xs font-bold mb-1.5">
+                <span class="text-slate-800 truncate pr-2">${escapeHtml(site)}</span>
+                <span class="text-[#1B4332] shrink-0">${hrs.toFixed(1)}h (${pct}%)</span>
+              </div>
+              <div class="w-full h-3 bg-[#E8F0EC] rounded-full overflow-hidden">
+                <div class="h-full bg-[#2D6A4F] rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Combined Recent Activity Summary
+      const actEl = document.getElementById('mgmt-activity-list');
+      const items = [];
+      state.reports.slice(0, 3).forEach(r => {
+        items.push({ badge: t('actReport'), badgeCls: 'bg-[#E8F0EC] text-[#1B4332]', title: `${r.site} (${r.hours}h)`, sub: `${r.worker} · ${r.date}` });
+      });
+      state.deliveries.slice(0, 2).forEach(d => {
+        const it = EPI_CATALOG.find(x => x.id === d.itemId);
+        items.push({ badge: t('actEpi'), badgeCls: 'bg-blue-50 text-blue-800', title: `${d.qty}× ${it ? it[currentLang] : d.itemId}`, sub: `${d.worker} · ${d.date}` });
+      });
+
+      if (!items.length) {
+        actEl.innerHTML = `<p class="text-sm text-slate-500 py-2">${t('noActivity')}</p>`;
+      } else {
+        actEl.innerHTML = items.map(it => `
+          <div class="py-2.5 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-sm font-bold text-slate-900 truncate">${escapeHtml(it.title)}</p>
+              <p class="text-xs text-slate-500 font-medium">${escapeHtml(it.sub)}</p>
+            </div>
+            <span class="shrink-0 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full ${it.badgeCls}">
+              ${escapeHtml(it.badge)}
+            </span>
+          </div>
+        `).join('');
+      }
+    }
+
+    function downloadCSV(filename, headers, rows) {
+      const todayStamp = formatDateTime(new Date());
+      // Include UTF-8 BOM (\uFEFF) and legal entity metadata header for Excel compatibility
+      const metaRow = [`# ${t('csvMetaHeader')} | ${todayStamp}`];
+      const allRows = [metaRow, headers, ...rows];
+      const csvString = '\uFEFF' + allRows
+        .map(row => row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(';'))
+        .join('\r\n');
+
+      const blob = new Blob([csvString], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast(t('toastCsvExported'), 'success');
+    }
+
+    function exportReportsCSV() {
+      const rows = state.reports.map(r => {
+        const tk = TASKS.find(x => x.id === r.taskId);
+        return [r.date, r.worker, r.site, tk ? tk[currentLang] : r.taskId, r.hours, r.notes];
+      });
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadCSV(`CalsiForestal_Parts_${stamp}.csv`, t('csvReportsCols'), rows);
+    }
+
+    function exportMachinesCSV() {
+      const rows = state.machines.map(m => {
+        const st = m.status === 'available' ? t('statusAvailable') : m.status === 'in_use' ? t('statusInUse') : t('statusBroken');
+        const sevObj = SEVERITIES.find(s => s.id === m.severity);
+        const issueTxt = m.issue ? (typeof m.issue === 'object' ? m.issue[currentLang] : m.issue) : '';
+        return [m.id, m.name, st, m.operator || '-', sevObj ? sevObj[currentLang] : '-', issueTxt || '-'];
+      });
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadCSV(`CalsiForestal_Maquinaria_${stamp}.csv`, t('csvFleetCols'), rows);
+    }
+
+    function exportDeliveriesCSV() {
+      const rows = state.deliveries.map(d => {
+        const it = EPI_CATALOG.find(x => x.id === d.itemId);
+        const sz = EPI_SIZES.find(x => x.id === d.sizeId);
+        return [d.date, d.worker, it ? it[currentLang] : d.itemId, sz ? sz[currentLang] : d.sizeId, d.qty, 'OK'];
+      });
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadCSV(`CalsiForestal_EPIs_${stamp}.csv`, t('csvEpisCols'), rows);
+    }
+
+    /* =========================================================================
+       10. MODALS, DELETE ACTIONS, LIGHTBOX & TOAST FEEDBACK
+    ========================================================================= */
+    const ALL_MODALS = [
+      'modal-checkout',
+      'modal-breakdown',
+      'modal-add-machine',
+      'modal-reset',
+      'modal-delete',
+      'modal-legal',
+      'modal-image'
+    ];
+
+    function showModal(id) {
+      document.getElementById('modal-overlay').classList.remove('hidden');
+      ALL_MODALS.forEach(m => {
+        document.getElementById(m).classList.toggle('hidden', m !== id);
+      });
+    }
+
+    function closeAllModals(e) {
+      if (e && e.target && e.target.id !== 'modal-overlay') return;
+      document.getElementById('modal-overlay').classList.add('hidden');
+    }
+
+    function openLegalModal() {
+      renderLegalContent();
+      showModal('modal-legal');
+    }
+
+    function openResetModal() {
+      showModal('modal-reset');
+    }
+
+    function confirmResetDemo() {
+      state = getInitialState();
+      saveState();
+      closeAllModals();
+      renderAll();
+      showToast(t('toastDemoReset'), 'success');
+    }
+
+    function requestDelete(type, id) {
+      pendingDelete = { type, id };
+      showModal('modal-delete');
+    }
+
+    function confirmDeleteItem() {
+      if (!pendingDelete) return;
+      if (pendingDelete.type === 'report') {
+        state.reports = state.reports.filter(r => r.id !== pendingDelete.id);
+        saveState();
+        renderReports();
+        renderManagement();
+        showToast(t('toastReportDeleted'), 'success');
+      } else if (pendingDelete.type === 'delivery') {
+        state.deliveries = state.deliveries.filter(d => d.id !== pendingDelete.id);
+        saveState();
+        renderDeliveries();
+        renderManagement();
+        showToast(t('toastEpiDeleted'), 'success');
+      }
+      pendingDelete = null;
+      closeAllModals();
+    }
+
+    function openPhotoLightbox(reportId) {
+      const r = state.reports.find(x => x.id === reportId);
+      if (!r || !r.photo) return;
+      document.getElementById('lightbox-content').innerHTML = `<img src="${r.photo}" alt="Field photo" class="max-w-full max-h-[65vh] object-contain rounded-lg" />`;
+      showModal('modal-image');
+    }
+
+    function openSignatureLightbox(deliveryId) {
+      const d = state.deliveries.find(x => x.id === deliveryId);
+      if (!d) return;
+      const box = document.getElementById('lightbox-content');
+      if (d.signatureType === 'svg') {
+        box.innerHTML = `<div class="w-full h-44 bg-white rounded-lg p-4">${getDemoSignatureSvg(d.signatureVariant)}</div>`;
+      } else {
+        box.innerHTML = `<img src="${d.signatureData}" alt="Signature" class="max-w-full max-h-[50vh] object-contain bg-white rounded-lg p-3" />`;
+      }
+      showModal('modal-image');
+    }
+
+    let toastTimer = null;
+    function showToast(msg, type = 'success') {
+      const el = document.getElementById('toast');
+      const bg = type === 'error' ? 'bg-[#DC2626]' : type === 'warning' ? 'bg-[#D97706]' : 'bg-[#1B4332]';
+      el.className = `fixed top-20 left-1/2 -translate-x-1/2 z-50 px-4 py-3 rounded-xl shadow-xl text-sm font-bold text-white flex items-center gap-2 max-w-[92vw] animate-view ${bg}`;
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    }
+
+    function renderAll() {
+      renderReports();
+      renderFleet();
+      renderDeliveries();
+      renderManagement();
+    }
+
+    /* =========================================================================
+       11. BOOTSTRAP ON LOAD
+    ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      initSignaturePad();
+      applyTranslations();
+      renderAll();
+      switchTab('partes');
+    });
+  </script>
+</body>
+</html>
